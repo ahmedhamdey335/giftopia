@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Instagram, MapPin } from "lucide-react";
 import { Wordmark } from "@/components/brand/wordmark";
+import { studioPath } from "@/features/studio/routes";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL, STUDIO_LOCATION } from "@/content/home";
 
 const links = [
-  { href: "/studio", label: "Design studio" },
+  { href: studioPath(), label: "Design studio" },
   { href: "/orders", label: "My orders" },
   { href: "/#faq", label: "FAQ" },
 ];

@@ -20,6 +20,7 @@ const quote = z.object({
 
 /** What we trust from localStorage. A corrupted or old blob falls back to defaults field by field. */
 export const persistedSchema = z.object({
+  categorySlug: z.string().nullable().catch(null),
   selections: z
     .object({
       baseItemId: id,
@@ -44,3 +45,7 @@ export const persistedSchema = z.object({
 });
 
 export type PersistedStudio = z.infer<typeof persistedSchema>;
+
+export function migratePersistedStudio(persisted: unknown): PersistedStudio {
+  return persistedSchema.parse(persisted);
+}

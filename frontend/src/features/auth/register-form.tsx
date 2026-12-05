@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { safeNextPath } from "@/lib/navigation";
 import { useAuth } from "./auth-provider";
+import { studioPath } from "@/features/studio/routes";
 import { applyApiErrors } from "./form-errors";
 import { registerSchema, type RegisterValues } from "./schemas";
 
@@ -22,7 +23,7 @@ const FIELDS = [
 
 export function RegisterForm() {
   const router = useRouter();
-  const next = safeNextPath(useSearchParams().get("next"), "/studio");
+  const next = safeNextPath(useSearchParams().get("next"), studioPath());
   const { status, register: registerAccount } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
 

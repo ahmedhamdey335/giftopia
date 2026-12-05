@@ -7,6 +7,7 @@ import { Menu, X } from "lucide-react";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/auth-provider";
+import { studioPath } from "@/features/studio/routes";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -39,7 +40,7 @@ export function SiteHeader() {
   }, [menuOpen]);
 
   const navItems: NavItem[] = [
-    { href: "/studio", label: "Studio" },
+    { href: studioPath(), label: "Studio" },
     ...(status === "authenticated" ? [{ href: "/orders", label: "My orders" }] : []),
     { href: "/#faq", label: "FAQ" },
   ];
@@ -91,7 +92,7 @@ export function SiteHeader() {
 
           {!isActive(pathname, "/studio") && (
             <Button asChild size="sm" className="ms-2">
-              <Link href="/studio">Start designing</Link>
+              <Link href={studioPath()}>Start designing</Link>
             </Button>
           )}
         </nav>
@@ -142,7 +143,7 @@ export function SiteHeader() {
 
         <div className="mt-6 flex flex-col gap-3">
           <Button asChild size="lg">
-            <Link href="/studio" onClick={() => setMenuOpen(false)}>
+            <Link href={studioPath()} onClick={() => setMenuOpen(false)}>
               Start designing
             </Link>
           </Button>

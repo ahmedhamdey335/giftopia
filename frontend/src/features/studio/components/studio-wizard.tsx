@@ -1,39 +1,21 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/errors";
 import { formatEgp } from "@/lib/money";
+import { pieceContent } from "@/content/pieces";
 import { studioApi } from "../api/studio-api";
 import { useCatalogStore } from "../catalog/catalog-store";
 import { useFunnelTracking } from "../hooks/use-funnel-tracking";
-import { useStudioSession } from "../hooks/use-studio-session";
 import { useStudioValidation } from "../hooks/use-studio-validation";
+import { studioPath } from "../routes";
 import { STEPS } from "../steps";
 import { resolveMoodPreset, selectionsToRequest } from "../store/mappers";
-import { firstIncompleteStep, getStepStatus, isOptionBlocked } from "../store/selectors";
+import { firstIncompleteStep, getStepStatus, isOptionBlocked, optionsAvailableFor } from "../store/selectors";
 import { useStudioStore } from "../store/studio-store";
 import { QuoteDialog } from "./quote-dialog";
-
-function StudioSkeleton() {
-  return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10" aria-label="Loading the design studio">
-      <div className="h-10 w-full animate-pulse rounded-full bg-muted" />
-      <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="space-y-4">
-          <div className="h-8 w-48 animate-pulse rounded bg-muted" />
-          <div className="grid gap-3 sm:grid-cols-2">
-            {[0, 1, 2, 3].map((item) => (
-              <div key={item} className="h-28 animate-pulse rounded-xl bg-muted" />
-            ))}
-          </div>
-        </div>
-        <div className="hidden h-64 animate-pulse rounded-xl bg-muted lg:block" />
-      </div>
-      <p className="sr-only" role="status">Loading the studio…</p>
-    </div>
-  );
-}
 
 function SelectionButton({
   selected,
@@ -68,7 +50,6 @@ function SelectionButton({
 }
 
 export function StudioWizard() {
-  const session = useStudioSession();
   useStudioValidation();
   useFunnelTracking();
 
@@ -82,7 +63,6 @@ export function StudioWizard() {
   const highestStep = useStudioStore((state) => state.highestStep);
   const savedAt = useStudioStore((state) => state.savedAt);
   const staleNotice = useStudioStore((state) => state.staleNotice);
-  const setBaseItem = useStudioStore((state) => state.setBaseItem);
   const setMold = useStudioStore((state) => state.setMold);
   const setMood = useStudioStore((state) => state.setMood);
   const applyMoodPreset = useStudioStore((state) => state.applyMoodPreset);
@@ -110,9 +90,14 @@ export function StudioWizard() {
     () => (index ? firstIncompleteStep(selections, index) : null),
     [index, selections],
   );
+  if (!catalog || !index) return null;
   const price = validation.result?.price ?? null;
-  const selectedBaseItem = selections.baseItemId ? index?.baseItems.get(selections.baseItemId) : undefined;
-  const availableMolds = catalog?.steps.molds.filter((mold) => mold.base_item_id === selections.baseItemId) ?? [];
+  const selectedBaseItem = selections.baseItemId === null ? undefined : index.baseItems.get(selections.baseItemId);
+  const availableMolds = catalog.steps.molds.filter((mold) => mold.base_item_id === selections.baseItemId);
+  const availableOptions = optionsAvailableFor(catalog, selections.baseItemId ?? -1);
+  const stepIntro = selectedBaseItem
+    ? pieceContent(selectedBaseItem.slug).stepIntro?.[currentStep]
+    : undefined;
   const canGoForward = currentStep < 6 && currentStatus === "complete";
   const canRequestQuote = incompleteStep === null && validation.status === "ready" && validation.result?.allowed === true;
   const uploadInspiration = async (files: File[]) => {
@@ -150,46 +135,15 @@ export function StudioWizard() {
     }
   };
 
-  if (session.loading) return <StudioSkeleton />;
-
-  if (session.error || !catalog || !index) {
-    return (
-      <div className="mx-auto max-w-xl space-y-4 px-4 py-16">
-        <h1 className="text-3xl">Design your keepsake</h1>
-        <p role="alert" className="text-destructive">
-          We could not load the studio: {session.error ?? "The catalog is unavailable."}
-        </p>
-        <Button onClick={() => void session.retry()}>Try again</Button>
-      </div>
-    );
-  }
-
   const renderStep = () => {
     switch (currentStep) {
       case 1:
         return (
           <div className="space-y-6">
-            <section className="space-y-3" aria-labelledby="base-item-heading">
-              <h2 id="base-item-heading" className="text-2xl">Choose your base item</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {catalog.steps.base_items.map((item) => (
-                  <SelectionButton
-                    key={item.id}
-                    selected={selections.baseItemId === item.id}
-                    onClick={() => setBaseItem(item.id)}
-                  >
-                    <span className="block font-medium">{item.name}</span>
-                    <span className="mt-1 block text-sm text-muted-foreground">
-                      From {formatEgp(item.base_price)} · {item.piece_count} pieces
-                    </span>
-                  </SelectionButton>
-                ))}
-              </div>
-            </section>
             <section className="space-y-3" aria-labelledby="mold-heading">
-              <h2 id="mold-heading" className="text-2xl">Choose a mold</h2>
-              {selections.baseItemId === null ? (
-                <p className="text-sm text-muted-foreground">Choose a base item first to see its molds.</p>
+              <h2 id="mold-heading" className="text-2xl">Shape &amp; mold</h2>
+              {availableMolds.length === 0 ? (
+                <p className="text-sm text-muted-foreground">No molds are currently available for this piece.</p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2">
                   {availableMolds.map((mold) => (
@@ -216,7 +170,7 @@ export function StudioWizard() {
             <section className="space-y-3">
               <h2 className="text-2xl">Choose a mood</h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {catalog.steps.moods.map((mood) => (
+                {availableOptions.moods.map((mood) => (
                   <SelectionButton
                     key={mood.id}
                     selected={selections.moodId === mood.id}
@@ -239,7 +193,7 @@ export function StudioWizard() {
             <section className="space-y-3">
               <h2 className="text-2xl">Choose a technique</h2>
               <div className="grid gap-3 sm:grid-cols-2">
-                {catalog.steps.techniques.map((technique) => (
+                {availableOptions.techniques.map((technique) => (
                   <SelectionButton
                     key={technique.id}
                     selected={selections.techniqueId === technique.id}
@@ -263,7 +217,7 @@ export function StudioWizard() {
           <div className="space-y-6">
             <h2 className="text-2xl">Choose your pigments</h2>
             {(["base", ...(technique?.requires_accent ? ["accent" as const] : [])] as const).map((role) => {
-              const colors = catalog.steps.colors[role];
+              const colors = role === "base" ? availableOptions.baseColors : availableOptions.accentColors;
               const selectedId = role === "base" ? selections.baseColorId : selections.accentColorId;
               const setColor = role === "base" ? setBaseColor : setAccentColor;
               return (
@@ -315,7 +269,7 @@ export function StudioWizard() {
           <section className="space-y-3">
             <h2 className="text-2xl">Choose optional inserts</h2>
             <div className="grid gap-3 sm:grid-cols-2">
-            {catalog.steps.inserts.map((insert) => {
+            {availableOptions.inserts.map((insert) => {
               const selected = selections.insertIds.includes(insert.id);
               const blockedMessage = isOptionBlocked(validation.result, "insert", insert.id);
               const unavailableMessage = insert.is_available ? null : `${insert.name} is currently unavailable.`;
@@ -345,72 +299,82 @@ export function StudioWizard() {
           </section>
         );
       case 5:
-        return (
+        {
+          const maxTextChars = selectedBaseItem?.max_text_chars ?? 0;
+          return (
           <section className="space-y-4">
             <h2 className="text-2xl">Personalize your piece</h2>
-            <label className="block space-y-2 text-sm font-medium" htmlFor="personalization-text">
-              <span>Personalization text</span>
-              <span className="block font-normal text-muted-foreground">
-                Optional · {selections.text.length}/{selectedBaseItem?.max_text_chars ?? 120} characters
-              </span>
-              <textarea
-                id="personalization-text"
-                value={selections.text}
-                onChange={(event) => setText(event.target.value)}
-                className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2"
-                maxLength={selectedBaseItem?.max_text_chars ?? 120}
-              />
-            </label>
-            <section className="space-y-2" aria-labelledby="font-heading">
-              <h3 id="font-heading" className="text-lg">Choose a font</h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {catalog.steps.personalization.fonts.map((font) => {
-                  const blockedMessage = isOptionBlocked(validation.result, "font", font.id);
-                  const helperId = `font-help-${font.id}`;
-                  return (
-                    <div key={font.id}>
-                      <SelectionButton
-                        selected={selections.fontId === font.id}
-                        disabled={blockedMessage !== null && selections.fontId !== font.id}
-                        describedBy={blockedMessage ? helperId : undefined}
-                        onClick={() => setFont(selections.fontId === font.id ? null : font.id)}
-                      >
-                        <span className="block font-medium">{font.name}</span>
-                        <span className="mt-1 block text-sm text-muted-foreground">
-                          Price difference {formatEgp(font.price_delta)}
-                        </span>
-                      </SelectionButton>
-                      {blockedMessage && <p id={helperId} className="mt-1 text-sm text-destructive">{blockedMessage}</p>}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-            <section className="space-y-2" aria-labelledby="text-color-heading">
-              <h3 id="text-color-heading" className="text-lg">Choose a text color</h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {catalog.steps.personalization.text_colors.map((color) => {
-                  const blockedMessage = isOptionBlocked(validation.result, "text_color", color.id);
-                  const helperId = `text-color-help-${color.id}`;
-                  return (
-                    <div key={color.id}>
-                      <SelectionButton
-                        selected={selections.textColorId === color.id}
-                        disabled={blockedMessage !== null && selections.textColorId !== color.id}
-                        describedBy={blockedMessage ? helperId : undefined}
-                        onClick={() => setTextColor(selections.textColorId === color.id ? null : color.id)}
-                      >
-                        <span className="block font-medium">{color.name}</span>
-                        <span className="mt-1 block text-sm text-muted-foreground">
-                          Price difference {formatEgp(color.price_delta)}
-                        </span>
-                      </SelectionButton>
-                      {blockedMessage && <p id={helperId} className="mt-1 text-sm text-destructive">{blockedMessage}</p>}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
+            {maxTextChars === 0 ? (
+              <p className="rounded-lg border border-border bg-muted p-3 text-sm text-muted-foreground">
+                This piece is not personalized with text.
+              </p>
+            ) : (
+              <>
+                <label className="block space-y-2 text-sm font-medium" htmlFor="personalization-text">
+                  <span>Personalization text</span>
+                  <span className="block font-normal text-muted-foreground">
+                    {maxTextChars === 1 ? "One letter · Optional" : "Optional"} · {selections.text.length}/{maxTextChars} characters
+                  </span>
+                  <textarea
+                    id="personalization-text"
+                    value={selections.text}
+                    onChange={(event) => setText(event.target.value)}
+                    className="min-h-28 w-full rounded-md border border-input bg-background px-3 py-2"
+                    maxLength={maxTextChars}
+                  />
+                </label>
+                <section className="space-y-2" aria-labelledby="font-heading">
+                  <h3 id="font-heading" className="text-lg">Choose a font</h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {availableOptions.fonts.map((font) => {
+                      const blockedMessage = isOptionBlocked(validation.result, "font", font.id);
+                      const helperId = `font-help-${font.id}`;
+                      return (
+                        <div key={font.id}>
+                          <SelectionButton
+                            selected={selections.fontId === font.id}
+                            disabled={blockedMessage !== null && selections.fontId !== font.id}
+                            describedBy={blockedMessage ? helperId : undefined}
+                            onClick={() => setFont(selections.fontId === font.id ? null : font.id)}
+                          >
+                            <span className="block font-medium">{font.name}</span>
+                            <span className="mt-1 block text-sm text-muted-foreground">
+                              Price difference {formatEgp(font.price_delta)}
+                            </span>
+                          </SelectionButton>
+                          {blockedMessage && <p id={helperId} className="mt-1 text-sm text-destructive">{blockedMessage}</p>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+                <section className="space-y-2" aria-labelledby="text-color-heading">
+                  <h3 id="text-color-heading" className="text-lg">Choose a text color</h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {availableOptions.textColors.map((color) => {
+                      const blockedMessage = isOptionBlocked(validation.result, "text_color", color.id);
+                      const helperId = `text-color-help-${color.id}`;
+                      return (
+                        <div key={color.id}>
+                          <SelectionButton
+                            selected={selections.textColorId === color.id}
+                            disabled={blockedMessage !== null && selections.textColorId !== color.id}
+                            describedBy={blockedMessage ? helperId : undefined}
+                            onClick={() => setTextColor(selections.textColorId === color.id ? null : color.id)}
+                          >
+                            <span className="block font-medium">{color.name}</span>
+                            <span className="mt-1 block text-sm text-muted-foreground">
+                              Price difference {formatEgp(color.price_delta)}
+                            </span>
+                          </SelectionButton>
+                          {blockedMessage && <p id={helperId} className="mt-1 text-sm text-destructive">{blockedMessage}</p>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              </>
+            )}
             <label className="block space-y-2 text-sm font-medium" htmlFor="personalization-note">
               <span>Note for the maker · Optional ({selections.note.length}/300 characters)</span>
               <textarea
@@ -465,7 +429,8 @@ export function StudioWizard() {
               )}
             </section>
           </section>
-        );
+          );
+        }
       case 6:
         return (
           <section className="space-y-4">
@@ -546,7 +511,15 @@ export function StudioWizard() {
       <header className="mb-8 space-y-5">
         <div>
           <p className="text-sm uppercase tracking-[0.2em] text-bronze">The design studio</p>
-          <h1 className="text-4xl">Make it yours</h1>
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+            <h1 className="text-4xl">Designing: {selectedBaseItem?.name ?? "your piece"}</h1>
+            <Link
+              href={studioPath()}
+              className="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Change piece
+            </Link>
+          </div>
         </div>
         <nav aria-label="Design steps" className="overflow-x-auto">
           <ol className="flex min-w-max gap-2">
@@ -598,6 +571,7 @@ export function StudioWizard() {
           <section aria-labelledby="step-title" className="min-h-72">
             <p className="mb-1 text-sm text-bronze">Step {currentStep} of {STEPS.length}</p>
             <h2 id="step-title" className="sr-only">{STEPS[currentStep - 1].title}</h2>
+            {stepIntro && <p className="mb-4 text-sm text-muted-foreground">{stepIntro}</p>}
             {renderStep()}
           </section>
           <div className="hidden items-center justify-between gap-4 md:flex">
@@ -622,7 +596,13 @@ export function StudioWizard() {
           </div>
         </div>
       </div>
-      {quote && <QuoteDialog quote={quote} onClose={() => setQuote(null)} />}
+      {quote && (
+        <QuoteDialog
+          quote={quote}
+          editHref={studioPath(selectedBaseItem?.slug)}
+          onClose={() => setQuote(null)}
+        />
+      )}
     </div>
   );
 }

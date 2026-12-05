@@ -19,6 +19,32 @@ import { PaymentPanel } from "./payment-panel";
 import { ProofCard } from "./proof-card";
 import { RefundSection } from "./refund-dialog";
 import { StatusBadge } from "./status-badge";
+import { DraftDecisionDialog } from "@/features/studio/components/draft-decision-dialog";
+import { useCatalogStore } from "@/features/studio/catalog/catalog-store";
+import { categoryFromBaseItem, studioPath } from "@/features/studio/routes";
+import { draftSummary, hasProgress } from "@/features/studio/store/selectors";
+import type { QuoteSummary, StudioSelections } from "@/features/studio/types";
+
+interface PendingReorder {
+  selections: StudioSelections;
+  quote: QuoteSummary | null;
+  categorySlug: string;
+}
+
+function sameSelections(left: StudioSelections, right: StudioSelections): boolean {
+  return left.baseItemId === right.baseItemId
+    && left.moldId === right.moldId
+    && left.moodId === right.moodId
+    && left.techniqueId === right.techniqueId
+    && left.baseColorId === right.baseColorId
+    && left.accentColorId === right.accentColorId
+    && JSON.stringify([...left.insertIds].sort()) === JSON.stringify([...right.insertIds].sort())
+    && left.fontId === right.fontId
+    && left.textColorId === right.textColorId
+    && left.text === right.text
+    && left.note === right.note
+    && JSON.stringify(left.inspirationAssetIds) === JSON.stringify(right.inspirationAssetIds);
+}
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
@@ -54,6 +80,9 @@ export function OrderDetail({ id }: { id: string }) {
   const { data: order, error, isLoading, mutate } = useOrder(id);
   const [isCancelling, setIsCancelling] = useState(false);
   const [isReordering, setIsReordering] = useState(false);
+  const [pendingReorder, setPendingReorder] = useState<PendingReorder | null>(null);
+  const catalogIndex = useCatalogStore((state) => state.index);
+  const loadCatalog = useCatalogStore((state) => state.load);
 
   const back = (
     <Link
@@ -113,26 +142,51 @@ export function OrderDetail({ id }: { id: string }) {
     }
   }
 
+  function applyReorder(reorder: PendingReorder) {
+    const store = useStudioStore.getState();
+    store.loadSelections(reorder.selections, 1, reorder.categorySlug);
+    store.setQuote(reorder.quote);
+    if (reorder.quote) toast.success("Reorder design quoted. Review it in the Studio.");
+    else toast.info("Some previous materials have changed. Update your design in the Studio.");
+    router.push(studioPath(reorder.categorySlug));
+  }
+
+  async function prepareReorder(selections: StudioSelections, quote: QuoteSummary | null) {
+    let index = useCatalogStore.getState().index;
+    if (!index) {
+      await loadCatalog();
+      index = useCatalogStore.getState().index;
+    }
+    const categorySlug = categoryFromBaseItem(selections.baseItemId, index);
+    if (!categorySlug) throw new Error("The reordered piece is no longer available in the catalog.");
+
+    const currentDraft = useStudioStore.getState();
+    if (hasProgress(currentDraft) && !sameSelections(currentDraft.selections, selections)) {
+      setPendingReorder({ selections, quote, categorySlug });
+      return;
+    }
+    applyReorder({ selections, quote, categorySlug });
+  }
+
   async function handleReorder() {
     if (!order) return;
     setIsReordering(true);
     try {
       const res = await ordersApi.reorder(order.id);
-
-      useStudioStore.getState().setQuote(res.quote);
-      toast.success("Reorder design quoted! Proceed to checkout.");
-      router.push("/checkout");
+      const parsed = draftToSelections(res.draft);
+      if (!parsed) throw new Error("The reorder response did not contain a valid design draft.");
+      await prepareReorder(parsed.selections, res.quote);
     } catch (err: unknown) {
       if (isApiError(err) && err.status === 422) {
         const errorRecord = err.errors as Record<string, unknown> | undefined;
         const draftData = errorRecord?.draft;
         const parsed = draftToSelections(draftData);
         if (parsed) {
-          useStudioStore.getState().loadSelections(parsed.selections, 1);
-          toast.info(
-            "Some previous materials have changed. We loaded your design into the Studio so you can update them.",
-          );
-          router.push("/studio");
+          try {
+            await prepareReorder(parsed.selections, null);
+          } catch (prepareError) {
+            toast.error(errorMessage(prepareError, "Could not load the reordered design."));
+          }
           return;
         }
       }
@@ -147,6 +201,18 @@ export function OrderDetail({ id }: { id: string }) {
       <Suspense fallback={null}>
         <PaymentReturnWatcher onTick={() => void mutate()} />
       </Suspense>
+      {pendingReorder && (
+        <DraftDecisionDialog
+          mode="replace"
+          currentPiece={draftSummary(useStudioStore.getState(), catalogIndex)?.pieceName ?? "current"}
+          nextPiece={catalogIndex?.baseItems.get(pendingReorder.selections.baseItemId ?? -1)?.name ?? "reordered"}
+          onCancel={() => setPendingReorder(null)}
+          onReplace={() => {
+            applyReorder(pendingReorder);
+            setPendingReorder(null);
+          }}
+        />
+      )}
 
       <div className="flex flex-col gap-3">
         {back}

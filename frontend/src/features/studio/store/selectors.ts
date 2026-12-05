@@ -1,6 +1,94 @@
-import type { CatalogIndex } from "../catalog/types";
-import type { StepId } from "../steps";
-import type { StudioSelections, ValidationResult } from "../types";
+import type { Catalog, CatalogIndex, ColorSwatch, Insert, Mood, PricedOption, Technique } from "../catalog/types";
+import { STEPS, type StepId } from "../steps";
+import type { QuoteSummary, StudioSelections, ValidationResult } from "../types";
+
+export interface DraftState {
+  categorySlug: string | null;
+  selections: StudioSelections;
+  currentStep: StepId;
+  quote: QuoteSummary | null;
+  savedAt?: string | null;
+}
+
+export interface DraftSummary {
+  categorySlug: string;
+  pieceName: string;
+  step: StepId;
+  stepTitle: string;
+  savedAt: string | null;
+}
+
+export function hasProgress(state: Pick<DraftState, "selections" | "quote">): boolean {
+  const selections = state.selections;
+  return selections.moldId !== null
+    || selections.moodId !== null
+    || selections.techniqueId !== null
+    || selections.baseColorId !== null
+    || selections.accentColorId !== null
+    || selections.insertIds.length > 0
+    || selections.fontId !== null
+    || selections.textColorId !== null
+    || selections.text.trim().length > 0
+    || selections.note.trim().length > 0
+    || selections.inspirationAssetIds.length > 0
+    || state.quote !== null;
+}
+
+export function decideEntry(draft: DraftState, routeSlug: string): "enter" | "restore" | "prompt" {
+  if (!hasProgress(draft)) return "enter";
+  return draft.categorySlug === routeSlug ? "restore" : "prompt";
+}
+
+export function draftSummary(draft: DraftState, index: CatalogIndex | null): DraftSummary | null {
+  const item = draft.selections.baseItemId === null
+    ? undefined
+    : index?.baseItems.get(draft.selections.baseItemId);
+  const categorySlug = draft.categorySlug ?? item?.slug;
+  if (!categorySlug || !item) return null;
+  return {
+    categorySlug,
+    pieceName: item.name,
+    step: draft.currentStep,
+    stepTitle: STEPS[draft.currentStep - 1].title,
+    savedAt: draft.savedAt ?? null,
+  };
+}
+
+export interface AvailableOptions {
+  moods: Mood[];
+  techniques: Technique[];
+  baseColors: ColorSwatch[];
+  accentColors: ColorSwatch[];
+  inserts: Insert[];
+  fonts: PricedOption[];
+  textColors: PricedOption[];
+}
+
+function optionKey(type: string, id: number): string {
+  return `${type}:${id}`;
+}
+
+/** Removes options that catalog rules make impossible for the selected base item. */
+export function optionsAvailableFor(catalog: Catalog, baseItemId: number): AvailableOptions {
+  const hidden = new Set<string>();
+  for (const rule of catalog.rules) {
+    const appliesToItem = rule.target_type === "base_item" && (
+      (rule.rule === "blocks" && rule.target_id === baseItemId)
+      || (rule.rule === "requires" && rule.target_id !== baseItemId)
+    );
+    if (appliesToItem) hidden.add(optionKey(rule.subject_type, rule.subject_id));
+  }
+  const isAvailable = (type: string, id: number) => !hidden.has(optionKey(type, id));
+  return {
+    moods: catalog.steps.moods.filter((option) => isAvailable("mood", option.id)),
+    techniques: catalog.steps.techniques.filter((option) => isAvailable("technique", option.id)),
+    baseColors: catalog.steps.colors.base.filter((option) => isAvailable("color_swatch", option.id)),
+    accentColors: catalog.steps.colors.accent.filter((option) => isAvailable("color_swatch", option.id)),
+    inserts: catalog.steps.inserts.filter((option) => isAvailable("insert", option.id)),
+    fonts: catalog.steps.personalization.fonts.filter((option) => isAvailable("font", option.id)),
+    textColors: catalog.steps.personalization.text_colors.filter((option) => isAvailable("text_color", option.id)),
+  };
+}
 
 export type StepStatus = "complete" | "incomplete";
 

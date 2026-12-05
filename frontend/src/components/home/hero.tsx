@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Eye, Flower2, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { studioPath } from "@/features/studio/routes";
 
 const highlights = [
   { icon: Flower2, label: "Real flowers & shells" },
@@ -27,7 +28,7 @@ export function Hero() {
 
           <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
             <Button asChild size="lg" className="w-full sm:w-auto">
-              <Link href="/studio">Start designing</Link>
+              <Link href={studioPath()}>Start designing</Link>
             </Button>
             <Button asChild size="lg" variant="outline" className="w-full sm:w-auto">
               <Link href="#collections">See what we make</Link>

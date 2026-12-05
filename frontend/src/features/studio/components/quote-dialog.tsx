@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatEgp } from "@/lib/money";
 import type { QuoteSummary } from "../types";
 
-export function QuoteDialog({ quote, onClose }: { quote: QuoteSummary; onClose: () => void }) {
+export function QuoteDialog({ quote, editHref, onClose }: { quote: QuoteSummary; editHref: string; onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -80,10 +80,13 @@ export function QuoteDialog({ quote, onClose }: { quote: QuoteSummary; onClose: 
             ? "This quote has expired. Request a new quote to continue."
             : `Quote expires in ${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`}
         </p>
-        <div className="mt-6 flex justify-end">
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
           <Button ref={closeRef} type="button" variant="outline" onClick={onClose}>Close quote</Button>
+          <Button asChild type="button" variant="outline">
+            <Link href={editHref}>Edit design</Link>
+          </Button>
           {secondsLeft > 0 && (
-            <Button asChild className="ms-2">
+            <Button asChild>
               <Link href="/checkout">Continue to checkout</Link>
             </Button>
           )}

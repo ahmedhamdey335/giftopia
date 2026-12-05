@@ -10,12 +10,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { safeNextPath } from "@/lib/navigation";
 import { useAuth } from "./auth-provider";
+import { studioPath } from "@/features/studio/routes";
 import { applyApiErrors } from "./form-errors";
 import { loginSchema, type LoginValues } from "./schemas";
 
 export function LoginForm() {
   const router = useRouter();
-  const next = safeNextPath(useSearchParams().get("next"), "/studio");
+  const next = safeNextPath(useSearchParams().get("next"), studioPath());
   const { status, login } = useAuth();
   const [formError, setFormError] = useState<string | null>(null);
 

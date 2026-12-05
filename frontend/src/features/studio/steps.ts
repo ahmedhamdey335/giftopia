@@ -1,6 +1,6 @@
 /** The six wizard steps. `id` doubles as the funnel step number the API expects (1–6). */
 export const STEPS = [
-  { id: 1, key: "base", title: "Base item", hint: "Choose your piece and its shape" },
+  { id: 1, key: "base", title: "Shape & mold", hint: "Choose the shape and size for your piece" },
   { id: 2, key: "mood", title: "Mood & technique", hint: "Set the feeling and how colors blend" },
   { id: 3, key: "pigments", title: "Pigments", hint: "Pick a base and an accent color" },
   { id: 4, key: "inserts", title: "Inserts", hint: "Flowers, foils, shells and glitter" },

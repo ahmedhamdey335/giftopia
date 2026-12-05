@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Cormorant_Garamond, Jost } from "next/font/google";
 import { Providers } from "@/components/providers";

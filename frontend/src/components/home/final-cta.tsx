@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Instagram } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { studioPath } from "@/features/studio/routes";
 import { INSTAGRAM_HANDLE, INSTAGRAM_URL } from "@/content/home";
 
 export function FinalCta() {
@@ -17,7 +18,7 @@ export function FinalCta() {
         </div>
         <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
           <Button asChild size="lg" variant="secondary" className="w-full sm:w-auto">
-            <Link href="/studio">Start designing</Link>
+            <Link href={studioPath()}>Start designing</Link>
           </Button>
           <Button
             asChild

@@ -9,6 +9,7 @@ export interface ShowcaseItem {
   description: string;
   image: string;
   alt: string;
+  catalogSlug?: string;
 }
 
 export const categories: ShowcaseItem[] = [

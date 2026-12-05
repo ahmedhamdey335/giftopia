@@ -9,6 +9,7 @@ import { type Order, type OrderItem } from "@/features/orders/orders-api";
 import { errorMessage } from "@/lib/api/errors";
 import { formatEgp } from "@/lib/money";
 import { StatusBadge } from "./status-badge";
+import { studioPath } from "@/features/studio/routes";
 
 
 export function OrderList() {
@@ -48,7 +49,7 @@ export function OrderList() {
           <p className="text-sm text-muted-foreground">Your first keepsake is a few choices away.</p>
         </div>
         <Button asChild size="lg">
-          <Link href="/studio">Start designing</Link>
+          <Link href={studioPath()}>Start designing</Link>
         </Button>
       </div>
     );

@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { STORAGE_KEYS } from "@/lib/config";
 import { FIRST_STEP, LAST_STEP, type StepId } from "../steps";
-import type { CatalogIndex } from "../catalog/types";
+import type { Catalog, CatalogIndex } from "../catalog/types";
 import {
   EMPTY_SELECTIONS,
   type QuoteSummary,
@@ -11,7 +11,7 @@ import {
   type ValidationState,
 } from "../types";
 import { pruneSelections } from "./mappers";
-import { persistedSchema, type PersistedStudio } from "./persisted-schema";
+import { migratePersistedStudio, persistedSchema, type PersistedStudio } from "./persisted-schema";
 
 const IDLE_VALIDATION: ValidationState = { status: "idle", result: null, error: null };
 
@@ -21,6 +21,10 @@ export interface StudioState {
   currentStep: StepId;
   /** Furthest step the customer has opened; lets the stepper allow jumping back and forth. */
   highestStep: StepId;
+  /** Stable catalog routing identity; DraftV1 continues to use the numeric base item id. */
+  categorySlug: string | null;
+  /** Catalog version against which the in-memory draft has been reconciled. */
+  reconciledCatalogVersion: string | null;
   /** catalog_version the draft was last reconciled against. */
   catalogVersion: string | null;
   savedAt: string | null;
@@ -35,6 +39,7 @@ export interface StudioState {
 
   // ---- selection actions (every one clears the quote and stamps savedAt) ----
   setBaseItem: (id: number | null) => void;
+  enterCategory: (slug: string, baseItemId: number) => void;
   setMold: (id: number | null) => void;
   /** Picks a mood; `preset` only fills fields the customer has not chosen yet. */
   setMood: (id: number | null, preset?: MoodPresetSelections) => void;
@@ -51,7 +56,7 @@ export interface StudioState {
   addInspirationAssets: (ids: string[]) => void;
   removeInspirationAsset: (id: string) => void;
   /** Replace the whole draft (e.g. reorder's `errors.draft`, already parsed by draftToSelections). */
-  loadSelections: (selections: StudioSelections, step?: StepId) => void;
+  loadSelections: (selections: StudioSelections, step?: StepId, categorySlug?: string | null) => void;
   resetDraft: () => void;
 
   // ---- navigation ----
@@ -65,7 +70,7 @@ export interface StudioState {
   setQuote: (quote: QuoteSummary | null) => void;
 
   // ---- catalog reconciliation ----
-  reconcileWithCatalog: (index: CatalogIndex, catalogVersion: string) => void;
+  reconcileWithCatalog: (index: CatalogIndex, catalogVersion: string, catalog?: Catalog) => void;
   dismissStaleNotice: () => void;
   markHydrated: () => void;
 }
@@ -91,6 +96,8 @@ export const useStudioStore = create<StudioState>()(
         selections: { ...EMPTY_SELECTIONS },
         currentStep: FIRST_STEP,
         highestStep: FIRST_STEP,
+        categorySlug: null,
+        reconciledCatalogVersion: null,
         catalogVersion: null,
         savedAt: null,
         quote: null,
@@ -103,6 +110,22 @@ export const useStudioStore = create<StudioState>()(
           if (get().selections.baseItemId === id) return;
           // Molds belong to one item, so a new item invalidates the old mold.
           patch({ baseItemId: id, moldId: null });
+        },
+        enterCategory: (slug, baseItemId) => {
+          const state = get();
+          const changed = state.categorySlug !== slug;
+          set({
+            categorySlug: slug,
+            selections: {
+              ...state.selections,
+              baseItemId,
+              ...(changed ? { moldId: null } : {}),
+            },
+            currentStep: FIRST_STEP,
+            highestStep: FIRST_STEP,
+            quote: null,
+            savedAt: new Date().toISOString(),
+          });
         },
         setMold: (id) => patch({ moldId: id }),
         setMood: (id, preset) => {
@@ -142,11 +165,12 @@ export const useStudioStore = create<StudioState>()(
         removeInspirationAsset: (id) =>
           patch({ inspirationAssetIds: get().selections.inspirationAssetIds.filter((value) => value !== id) }),
 
-        loadSelections: (selections, step = FIRST_STEP) =>
+        loadSelections: (selections, step = FIRST_STEP, categorySlug = null) =>
           set({
             selections: { ...selections },
             currentStep: step,
             highestStep: step,
+            categorySlug,
             quote: null,
             validation: IDLE_VALIDATION,
             savedAt: new Date().toISOString(),
@@ -156,6 +180,7 @@ export const useStudioStore = create<StudioState>()(
             selections: { ...EMPTY_SELECTIONS },
             currentStep: FIRST_STEP,
             highestStep: FIRST_STEP,
+            categorySlug: null,
             quote: null,
             validation: IDLE_VALIDATION,
             staleNotice: null,
@@ -170,14 +195,19 @@ export const useStudioStore = create<StudioState>()(
         setValidationResult: (result) => set({ validation: { status: "ready", result, error: null } }),
         setQuote: (quote) => set({ quote }),
 
-        reconcileWithCatalog: (index, catalogVersion) => {
+        reconcileWithCatalog: (index, catalogVersion, catalog) => {
           const state = get();
-          const { selections, removed } = pruneSelections(state.selections, index);
+          const { selections, removed } = pruneSelections(state.selections, index, catalog);
           const changed = removed.length > 0;
+          const categorySlug = selections.baseItemId === null
+            ? null
+            : index.baseItems.get(selections.baseItemId)?.slug ?? null;
           set({
             selections: changed ? selections : state.selections,
+            categorySlug,
             quote: changed ? null : state.quote,
             catalogVersion,
+            reconciledCatalogVersion: catalogVersion,
             staleNotice: changed ? Array.from(new Set(removed)) : state.staleNotice,
           });
         },
@@ -187,12 +217,13 @@ export const useStudioStore = create<StudioState>()(
     },
     {
       name: STORAGE_KEYS.studioDraft,
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
       // Render the server markup first, then call useStudioStore.persist.rehydrate() in an effect.
       // Reading localStorage during the first render would cause a hydration mismatch.
       skipHydration: true,
       partialize: (state): PersistedStudio => ({
+        categorySlug: state.categorySlug,
         selections: state.selections,
         currentStep: state.currentStep,
         highestStep: state.highestStep,
@@ -200,6 +231,7 @@ export const useStudioStore = create<StudioState>()(
         savedAt: state.savedAt,
         quote: state.quote,
       }),
+      migrate: migratePersistedStudio,
       // Never trust storage: parse with zod, keep what is valid, drop an expired quote.
       merge: (persisted, current) => {
         const parsed = persistedSchema.safeParse(persisted);

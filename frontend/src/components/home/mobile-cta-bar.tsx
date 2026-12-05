@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { studioPath } from "@/features/studio/routes";
 import { cn } from "@/lib/utils";
 
 /** Thumb-reachable CTA on small screens, shown once the hero's own CTA has scrolled away. */
@@ -34,7 +35,7 @@ export function MobileCtaBar() {
           after your deposit
         </p>
         <Button asChild size="lg" className="flex-1">
-          <Link href="/studio" tabIndex={visible ? undefined : -1}>
+          <Link href={studioPath()} tabIndex={visible ? undefined : -1}>
             Start designing
           </Link>
         </Button>

@@ -15,6 +15,7 @@ import { formatEgp } from "@/lib/money";
 import { RequireAuth } from "@/features/auth/require-auth";
 import { useAuth } from "@/features/auth/auth-provider";
 import { useCatalogStore } from "@/features/studio/catalog/catalog-store";
+import { categoryFromBaseItem, studioPath } from "@/features/studio/routes";
 import { useStudioStore } from "@/features/studio/store/studio-store";
 import { checkoutApi, type CheckoutRequest } from "./checkout-api";
 
@@ -63,6 +64,7 @@ function CheckoutContent() {
   const selections = useStudioStore((state) => state.selections);
   const setQuote = useStudioStore((state) => state.setQuote);
   const catalog = useCatalogStore((state) => state.catalog);
+  const catalogIndex = useCatalogStore((state) => state.index);
   const catalogStatus = useCatalogStore((state) => state.status);
   const catalogError = useCatalogStore((state) => state.error);
   const loadCatalog = useCatalogStore((state) => state.load);
@@ -70,6 +72,7 @@ function CheckoutContent() {
   const [idempotency, setIdempotency] = useState<{ payload: string; key: string } | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const hasPersonalization = selections.text.trim().length > 0;
+  const editDesignHref = studioPath(categoryFromBaseItem(selections.baseItemId, catalogIndex));
   const settings = catalog?.checkout;
   const quoteExpired = quote ? new Date(quote.expires_at).getTime() <= now : true;
 
@@ -149,7 +152,7 @@ function CheckoutContent() {
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-12">
         <h1 className="text-3xl font-display">Checkout</h1>
         <p role="status">A current quote is required before checkout.</p>
-        <Button asChild><Link href="/studio">Return to the studio</Link></Button>
+        <Button asChild><Link href={editDesignHref}>Edit design</Link></Button>
       </main>
     );
   }
@@ -163,7 +166,7 @@ function CheckoutContent() {
       <main className="mx-auto max-w-2xl space-y-4 px-4 py-12">
         <h1 className="text-3xl font-display">Checkout</h1>
         <p role="alert" className="text-destructive">We could not load delivery options: {catalogError ?? "Catalog unavailable."}</p>
-        <Button asChild variant="outline"><Link href="/studio">Return to the studio</Link></Button>
+        <Button asChild variant="outline"><Link href={editDesignHref}>Edit design</Link></Button>
       </main>
     );
   }
@@ -277,7 +280,12 @@ function CheckoutContent() {
       </section>
 
       <aside className="h-fit rounded-xl border border-border bg-card p-5 lg:sticky lg:top-24">
-        <h2 className="text-xl font-display">Order summary</h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-xl font-display">Order summary</h2>
+          <Button asChild size="sm" variant="outline">
+            <Link href={editDesignHref}>Edit design</Link>
+          </Button>
+        </div>
         <ul className="mt-4 divide-y divide-border">
           {quote.price_breakdown.items.map((item) => (
             <li key={`${item.key}-${item.id ?? "none"}`} className="flex justify-between gap-3 py-2 text-sm">

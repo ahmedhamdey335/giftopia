@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { CatalogIndex, Catalog, Mood } from "../catalog/types";
+import { optionsAvailableFor } from "./selectors";
 import {
   EMPTY_SELECTIONS,
   type DraftV1,
@@ -141,6 +142,7 @@ export function draftToSelections(input: unknown): { selections: StudioSelection
 export function pruneSelections(
   selections: StudioSelections,
   index: CatalogIndex,
+  catalog?: Catalog,
 ): { selections: StudioSelections; removed: string[] } {
   const removed: string[] = [];
   const next: StudioSelections = { ...selections };
@@ -168,12 +170,51 @@ export function pruneSelections(
     return exists;
   });
 
+  if (selections.baseItemId !== null && next.baseItemId === null) {
+    return { selections: { ...EMPTY_SELECTIONS }, removed: Array.from(new Set(removed)) };
+  }
+
   // A mold that belongs to another item is as stale as a missing one.
   if (next.moldId !== null && next.baseItemId !== null) {
     const mold = index.molds.get(next.moldId);
     if (mold && mold.base_item_id !== next.baseItemId) {
       removed.push("mold");
       next.moldId = null;
+    }
+  }
+
+  if (catalog && next.baseItemId !== null) {
+    const available = optionsAvailableFor(catalog, next.baseItemId);
+    const removeUnavailable = (
+      id: number | null,
+      options: Array<{ id: number; name: string }>,
+      label: string,
+      clear: (value: null) => void,
+    ) => {
+      if (id === null || options.some((option) => option.id === id)) return;
+      removed.push(label);
+      clear(null);
+    };
+    removeUnavailable(next.moodId, available.moods, "mood", (value) => { next.moodId = value; });
+    removeUnavailable(next.techniqueId, available.techniques, "technique", (value) => { next.techniqueId = value; });
+    removeUnavailable(next.baseColorId, available.baseColors, "base color", (value) => { next.baseColorId = value; });
+    removeUnavailable(next.accentColorId, available.accentColors, "accent color", (value) => { next.accentColorId = value; });
+    removeUnavailable(next.fontId, available.fonts, "font", (value) => { next.fontId = value; });
+    removeUnavailable(next.textColorId, available.textColors, "text color", (value) => { next.textColorId = value; });
+    next.insertIds = next.insertIds.filter((id) => {
+      if (available.inserts.some((insert) => insert.id === id)) return true;
+      removed.push(index.inserts.get(id)?.name ?? "insert");
+      return false;
+    });
+
+    const maxTextChars = index.baseItems.get(next.baseItemId)?.max_text_chars;
+    if (maxTextChars === 0) {
+      if (next.text.trim()) removed.push("personalization text");
+      if (next.fontId !== null && !removed.includes("font")) removed.push("font");
+      if (next.textColorId !== null && !removed.includes("text color")) removed.push("text color");
+      next.text = "";
+      next.fontId = null;
+      next.textColorId = null;
     }
   }
 

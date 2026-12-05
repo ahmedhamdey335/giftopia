@@ -14,6 +14,9 @@ import { useStudioStore } from "../store/studio-store";
 export function useStudioSession() {
   const hydrated = useStudioStore((state) => state.hydrated);
   const reconcile = useStudioStore((state) => state.reconcileWithCatalog);
+  const reconciledVersion = useStudioStore((state) => state.reconciledCatalogVersion);
+  const selections = useStudioStore((state) => state.selections);
+  const categorySlug = useStudioStore((state) => state.categorySlug);
   const catalog = useCatalogStore((state) => state.catalog);
   const index = useCatalogStore((state) => state.index);
   const status = useCatalogStore((state) => state.status);
@@ -36,11 +39,13 @@ export function useStudioSession() {
 
   const catalogVersion = catalog?.catalog_version ?? null;
   useEffect(() => {
-    if (hydrated && index && catalogVersion) reconcile(index, catalogVersion);
-  }, [hydrated, index, catalogVersion, reconcile]);
+    if (hydrated && index && catalogVersion) {
+      reconcile(index, catalogVersion, catalog ?? undefined);
+    }
+  }, [hydrated, index, catalogVersion, catalog, selections, categorySlug, reconcile]);
 
   return {
-    ready: hydrated && status === "ready",
+    ready: hydrated && status === "ready" && reconciledVersion === catalogVersion,
     loading: !hydrated || status === "loading" || status === "idle",
     error: status === "error" ? error : null,
     retry: () => load({ force: true }),

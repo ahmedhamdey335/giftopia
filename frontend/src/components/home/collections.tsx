@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { categories } from "@/content/home";
+import { studioPath } from "@/features/studio/routes";
 import { SectionHeading } from "./section-heading";
 
 export function Collections() {
@@ -15,7 +16,7 @@ export function Collections() {
           description="Every piece starts from one of our bases. You choose everything else in the Studio."
           action={
             <Link
-              href="/studio"
+              href={studioPath()}
               className="hidden items-center gap-2 text-sm font-medium text-bronze underline-offset-4 hover:underline sm:inline-flex"
             >
               Design your own
@@ -32,7 +33,7 @@ export function Collections() {
         {categories.map((item) => (
           <li key={item.title} className="w-[72%] shrink-0 snap-start sm:w-[45%] md:w-auto">
             <Link
-              href="/studio"
+              href={studioPath(item.catalogSlug)}
               className="group flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="relative aspect-square overflow-hidden bg-muted">
