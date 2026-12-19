@@ -3,13 +3,15 @@
 import type { ReactNode } from "react";
 import { Toaster } from "sonner";
 import { AuthProvider } from "@/features/auth/auth-provider";
+import { useTheme } from "@/lib/theme";
 
 export function Providers({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+
   return (
     <AuthProvider>
       {children}
-      <Toaster position="top-center" richColors closeButton />
+      <Toaster theme={theme} position="top-center" richColors closeButton />
     </AuthProvider>
   );
 }
-

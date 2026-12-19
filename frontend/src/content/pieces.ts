@@ -30,6 +30,36 @@ export const pieces: Record<string, PieceContent> = {
     tagline: "A small resin charm personalized with one letter.",
     stepIntro: { 1: "Choose the mold for your letter charm." },
   },
+  "initial-necklace": {
+    image: "/images/hero-necklaces.png",
+    alt: "Three resin initial pendants with pressed flowers on silver chains",
+    tagline: "Your letter, filled with real pressed flowers.",
+    stepIntro: { 1: "Choose the pendant mold size for your initial necklace." },
+  },
+  "name-keychain": {
+    image: "/images/name-keychain.png",
+    alt: "Lavender resin keychain with an Arabic name and silver flakes",
+    tagline: "Arabic or English names in gold or coloured script.",
+    stepIntro: { 1: "Choose the tag shape and size for your name keychain." },
+  },
+  "phone-case": {
+    image: "/images/ocean-phone-case.png",
+    alt: "Two resin phone cases with turquoise and pink ocean art",
+    tagline: "Ocean waves, sand and tiny starfish you can carry.",
+    stepIntro: { 1: "Choose the frame style for your phone case." },
+  },
+  "resin-notebook": {
+    image: "/images/ocean-notebook.png",
+    alt: "Resin notebook cover with ocean art, seashells and gold calligraphy",
+    tagline: "Covers with shells, sand and a verse in gold.",
+    stepIntro: { 1: "Choose the cover size for your resin notebook." },
+  },
+  "statement-keychain": {
+    image: "/images/black-gold-keychain.png",
+    alt: "Black marbled resin keychain with gold Arabic lettering",
+    tagline: "Bold marble tones with hand-lettered gold.",
+    stepIntro: { 1: "Choose the tag shape for your statement keychain." },
+  },
 };
 
 export function humanizePieceName(slug: string): string {

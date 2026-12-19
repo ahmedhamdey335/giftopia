@@ -7,6 +7,7 @@ export const API_TIMEOUT_MS = 15_000;
 
 export const STORAGE_KEYS = {
   token: "giftopia.token",
+  theme: "giftopia.theme",
   studioDraft: "giftopia.studio.draft",
   studioSession: "giftopia.studio.session",
 } as const;

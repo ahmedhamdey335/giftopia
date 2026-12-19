@@ -2,12 +2,13 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useState } from "react";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/auth-provider";
 import { studioPath } from "@/features/studio/routes";
+import { themeStore, useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
@@ -17,6 +18,29 @@ interface NavItem {
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function ThemeToggle() {
+  const theme = useTheme();
+  const isDark = theme === "dark";
+
+  useLayoutEffect(() => {
+    themeStore.sync();
+  }, []);
+
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
+      aria-pressed={isDark}
+      onClick={() => themeStore.toggle()}
+    >
+      <Sun aria-hidden className="hidden size-4 dark:block" />
+      <Moon aria-hidden className="block size-4 dark:hidden" />
+    </Button>
+  );
 }
 
 export function SiteHeader() {
@@ -90,6 +114,8 @@ export function SiteHeader() {
             </>
           )}
 
+          <ThemeToggle />
+
           {!isActive(pathname, "/studio") && (
             <Button asChild size="sm" className="ms-2">
               <Link href={studioPath()}>Start designing</Link>
@@ -97,17 +123,19 @@ export function SiteHeader() {
           )}
         </nav>
 
-        <Button
-          variant="ghost"
-          size="icon"
-          className="md:hidden"
-          aria-expanded={menuOpen}
-          aria-controls="mobile-menu"
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          {menuOpen ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
-        </Button>
+        <div className="flex items-center gap-1 md:hidden">
+          <ThemeToggle />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-expanded={menuOpen}
+            aria-controls="mobile-menu"
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X aria-hidden className="size-5" /> : <Menu aria-hidden className="size-5" />}
+          </Button>
+        </div>
       </div>
 
       <div

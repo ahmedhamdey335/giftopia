@@ -18,36 +18,42 @@ export const categories: ShowcaseItem[] = [
     description: "Your letter, filled with real pressed flowers.",
     image: "/images/hero-necklaces.png",
     alt: "Three resin initial pendants with pressed flowers on silver chains",
+    catalogSlug: "initial-necklace",
   },
   {
     title: "Name keychains",
     description: "Arabic or English names in gold or coloured script.",
     image: "/images/name-keychain.png",
     alt: "Lavender resin keychain with an Arabic name and silver flakes",
+    catalogSlug: "name-keychain",
   },
   {
     title: "Phone cases",
     description: "Ocean waves, sand and tiny starfish you can carry.",
     image: "/images/ocean-phone-case.png",
     alt: "Two resin phone cases with turquoise and pink ocean art",
+    catalogSlug: "phone-case",
   },
   {
     title: "Trays & coasters",
     description: "Marbled pours finished with pearls and gold.",
     image: "/images/pearl-tray.png",
     alt: "Peach marbled resin tray with pearl border and gold handles",
+    catalogSlug: "serving-tray",
   },
   {
     title: "Notebooks",
     description: "Covers with shells, sand and a verse in gold.",
     image: "/images/ocean-notebook.png",
     alt: "Resin notebook cover with ocean art, seashells and gold calligraphy",
+    catalogSlug: "resin-notebook",
   },
   {
     title: "Statement keychains",
     description: "Bold marble tones with hand-lettered gold.",
     image: "/images/black-gold-keychain.png",
     alt: "Black marbled resin keychain with gold Arabic lettering",
+    catalogSlug: "statement-keychain",
   },
 ];
 

@@ -22,11 +22,16 @@ class CatalogSeeder extends Seeder
     {
         $items = [];
         foreach ([
-            ['Round Coaster Set', 'round-coaster-set', 28000, 4, 45, 24, 18],
-            ['Resin Bookmark Pair', 'resin-bookmark-pair', 16000, 2, 30, 18, 24],
-            ['Serving Tray', 'serving-tray', 95000, 1, 90, 48, 32],
-            ['Letter Keychain', 'letter-keychain', 9000, 1, 20, 12, 1],
-        ] as [$name, $slug, $price, $pieces, $labor, $cure, $maxText]) {
+            ['Round Coaster Set', 'round-coaster-set', 28000, 4, 45, 24, 18, false],
+            ['Resin Bookmark Pair', 'resin-bookmark-pair', 16000, 2, 30, 18, 24, false],
+            ['Serving Tray', 'serving-tray', 95000, 1, 90, 48, 32, true],
+            ['Letter Keychain', 'letter-keychain', 9000, 1, 20, 12, 1, false],
+            ['Initial Necklace', 'initial-necklace', 18000, 1, 30, 18, 1, true],
+            ['Name Keychain', 'name-keychain', 12000, 1, 25, 12, 14, true],
+            ['Phone Case', 'phone-case', 32000, 1, 60, 24, 20, true],
+            ['Resin Notebook', 'resin-notebook', 45000, 1, 65, 36, 32, true],
+            ['Statement Keychain', 'statement-keychain', 14000, 1, 30, 18, 18, true],
+        ] as [$name, $slug, $price, $pieces, $labor, $cure, $maxText, $isActive]) {
             $items[$slug] = BaseItem::query()->updateOrCreate(
                 ['slug' => $slug],
                 [
@@ -36,7 +41,7 @@ class CatalogSeeder extends Seeder
                     'labor_minutes' => $labor,
                     'cure_hours' => $cure,
                     'max_text_chars' => $maxText,
-                    'is_active' => true,
+                    'is_active' => $isActive,
                 ],
             );
         }
@@ -50,6 +55,16 @@ class CatalogSeeder extends Seeder
             ['serving-tray', 'Oval Serving', '30 x 20 cm', 14, 0],
             ['serving-tray', 'Deep Rectangle', '32 x 22 cm', 18, 12000],
             ['letter-keychain', 'Circle Charm', '4 cm', 6, 0],
+            ['initial-necklace', 'Classic Pendant', '3.5 cm', 7.5, 0],
+            ['initial-necklace', 'Deep Floral Pendant', '4 cm', 9, 2000],
+            ['name-keychain', 'Oval Name Tag', '6 x 2.5 cm', 7, 0],
+            ['name-keychain', 'Arch Name Tag', '6.5 x 3 cm', 8.5, 1500],
+            ['phone-case', 'Slim Clear Frame', 'Standard fit', 4.5, 0],
+            ['phone-case', 'Protective Bumper Frame', 'Reinforced fit', 6, 3000],
+            ['resin-notebook', 'A5 Hardcover', '21 x 15 cm', 7, 0],
+            ['resin-notebook', 'A4 Hardcover', '30 x 21 cm', 9, 8000],
+            ['statement-keychain', 'Geometric Tag', '7 x 3.5 cm', 8, 0],
+            ['statement-keychain', 'Arch Statement Tag', '7.5 x 4 cm', 9, 2000],
         ] as [$itemSlug, $name, $size, $depth, $price]) {
             $molds[$name] = Mold::query()->updateOrCreate(
                 ['base_item_id' => $items[$itemSlug]->id, 'name' => $name],
