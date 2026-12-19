@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Menu, Moon, Sun, X } from "lucide-react";
 import { Wordmark } from "@/components/brand/wordmark";
 import { Button } from "@/components/ui/button";
@@ -23,10 +23,6 @@ function isActive(pathname: string, href: string) {
 function ThemeToggle() {
   const theme = useTheme();
   const isDark = theme === "dark";
-
-  useLayoutEffect(() => {
-    themeStore.sync();
-  }, []);
 
   return (
     <Button
