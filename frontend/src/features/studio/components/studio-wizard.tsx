@@ -240,7 +240,7 @@ export function StudioWizard() {
                             <span className="flex items-center gap-3">
                               <span
                                 aria-hidden="true"
-                                className="h-7 w-7 shrink-0 rounded-full border border-border"
+                                className="h-7 w-7 shrink-0 rounded-full border border-input"
                                 style={{ backgroundColor: color.hex }}
                               />
                               <span>
