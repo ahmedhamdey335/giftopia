@@ -8,7 +8,7 @@ import { Wordmark } from "@/components/brand/wordmark";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/features/auth/auth-provider";
 import { studioPath } from "@/features/studio/routes";
-import { themeStore, useTheme } from "@/lib/theme";
+import { themeStore, useTheme } from "@/lib/theme-client";
 import { cn } from "@/lib/utils";
 
 interface NavItem {
