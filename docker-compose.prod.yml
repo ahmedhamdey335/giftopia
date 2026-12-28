@@ -1,0 +1,204 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+x-laravel-env: &laravel-env
+  APP_NAME: ${APP_NAME:-Giftopia}
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_KEY: ${APP_KEY:?APP_KEY is required}
+  APP_TIMEZONE: ${APP_TIMEZONE:-Africa/Cairo}
+  APP_URL: https://${APP_DOMAIN:?APP_DOMAIN is required}
+  FRONTEND_URL: https://${APP_DOMAIN:?APP_DOMAIN is required}
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-*}
+  SANCTUM_EXPIRATION_MINUTES: ${SANCTUM_EXPIRATION_MINUTES:-10080}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-warning}
+  DB_CONNECTION: mysql
+  DB_HOST: mysql
+  DB_PORT: 3306
+  DB_DATABASE: ${DB_DATABASE:-giftopia}
+  DB_USERNAME: ${DB_USERNAME:-giftopia}
+  DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+  CACHE_STORE: database
+  QUEUE_CONNECTION: database
+  SESSION_DRIVER: database
+  FILESYSTEM_DISK: local
+  PAYMENT_GATEWAY: ${PAYMENT_GATEWAY:-manual}
+  STUDIO_INSTAPAY_HANDLE: ${STUDIO_INSTAPAY_HANDLE:-}
+  STUDIO_VODAFONE_CASH_NUMBER: ${STUDIO_VODAFONE_CASH_NUMBER:-}
+  STUDIO_PAYMENT_RECIPIENT_NAME: ${STUDIO_PAYMENT_RECIPIENT_NAME:-Giftopia Studio}
+  STUDIO_WHATSAPP_NUMBER: ${STUDIO_WHATSAPP_NUMBER:-}
+  STUDIO_STAFF_EMAIL: ${STUDIO_STAFF_EMAIL:-}
+  STUDIO_DEPOSIT_PERCENT: ${STUDIO_DEPOSIT_PERCENT:-50}
+  STUDIO_DELIVERY_FEE: ${STUDIO_DELIVERY_FEE:-0}
+  STUDIO_LEAD_TIME_DAYS: ${STUDIO_LEAD_TIME_DAYS:-7}
+  STUDIO_CLAIM_WINDOW_DAYS: ${STUDIO_CLAIM_WINDOW_DAYS:-3}
+  STUDIO_PROOF_AUTO_APPROVE_HOURS: ${STUDIO_PROOF_AUTO_APPROVE_HOURS:-48}
+  STUDIO_DEPOSIT_HOLD_HOURS: ${STUDIO_DEPOSIT_HOLD_HOURS:-24}
+  STUDIO_DAILY_CAPACITY_MINUTES: ${STUDIO_DAILY_CAPACITY_MINUTES:-480}
+  STUDIO_PACKING_BUFFER_HOURS: ${STUDIO_PACKING_BUFFER_HOURS:-24}
+  MAIL_MAILER: ${MAIL_MAILER:-smtp}
+  MAIL_SCHEME: ${MAIL_SCHEME:-tls}
+  MAIL_HOST: ${MAIL_HOST:-smtp.resend.com}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-resend}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-orders@example.com}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Giftopia}
+  PAYMOB_BASE_URL: ${PAYMOB_BASE_URL:-https://accept.paymob.com}
+  PAYMOB_SECRET_KEY: ${PAYMOB_SECRET_KEY:-}
+  PAYMOB_PUBLIC_KEY: ${PAYMOB_PUBLIC_KEY:-}
+  PAYMOB_HMAC_SECRET: ${PAYMOB_HMAC_SECRET:-}
+  PAYMOB_INTEGRATION_ID_CARD: ${PAYMOB_INTEGRATION_ID_CARD:-}
+  PAYMOB_INTEGRATION_ID_WALLET: ${PAYMOB_INTEGRATION_ID_WALLET:-}
+
+networks:
+  giftopia_internal:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  private_assets_data:
+  caddy_data:
+  caddy_config:
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      nginx:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    networks:
+      - giftopia_internal
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile.prod
+      args:
+        NEXT_PUBLIC_API_URL: https://${APP_DOMAIN:?APP_DOMAIN is required}/api
+        NEXT_PUBLIC_SITE_URL: https://${APP_DOMAIN:?APP_DOMAIN is required}
+        API_INTERNAL_URL: http://nginx/api
+    image: giftopia-frontend:prod
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+      API_INTERNAL_URL: http://nginx/api
+      NEXT_PUBLIC_API_URL: https://${APP_DOMAIN:?APP_DOMAIN is required}/api
+      NEXT_PUBLIC_SITE_URL: https://${APP_DOMAIN:?APP_DOMAIN is required}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    depends_on:
+      nginx:
+        condition: service_healthy
+    networks:
+      - giftopia_internal
+
+  nginx:
+    build:
+      context: .
+      dockerfile: docker/nginx/Dockerfile.prod
+    image: giftopia-nginx:prod
+    restart: unless-stopped
+    logging: *default-logging
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/up || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      app:
+        condition: service_started
+    networks:
+      - giftopia_internal
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile.prod
+    image: giftopia-app:prod
+    restart: unless-stopped
+    logging: *default-logging
+    environment: *laravel-env
+    volumes:
+      - private_assets_data:/var/www/html/storage/app/private
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - giftopia_internal
+
+  queue:
+    image: giftopia-app:prod
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=90", "--sleep=3", "--max-time=3600"]
+    environment: *laravel-env
+    volumes:
+      - private_assets_data:/var/www/html/storage/app/private
+    depends_on:
+      app:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    networks:
+      - giftopia_internal
+
+  scheduler:
+    image: giftopia-app:prod
+    restart: unless-stopped
+    logging: *default-logging
+    command: ["php", "artisan", "schedule:work"]
+    environment: *laravel-env
+    volumes:
+      - private_assets_data:/var/www/html/storage/app/private
+    depends_on:
+      app:
+        condition: service_started
+      mysql:
+        condition: service_healthy
+    networks:
+      - giftopia_internal
+
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
+      MYSQL_DATABASE: ${DB_DATABASE:-giftopia}
+      MYSQL_USER: ${DB_USERNAME:-giftopia}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - giftopia_internal

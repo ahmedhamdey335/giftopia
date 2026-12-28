@@ -2,8 +2,12 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\PaymentKind;
+use App\Enums\PaymentRecordStatus;
+use App\Models\Payment;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\URL;
 
 class CustomerOrderResource extends JsonResource
 {
@@ -42,6 +46,8 @@ class CustomerOrderResource extends JsonResource
                 },
             ],
             'ready_by' => $this->ready_by->toIso8601String(),
+            'deposit_expires_at' => $this->deposit_expires_at?->toIso8601String(),
+            'active_payment' => $this->activePaymentPayload(),
             'accepted_terms_at' => $this->accepted_terms_at->toIso8601String(),
             'gift_options' => [
                 'gift_wrap' => $this->gift_wrap,
@@ -109,5 +115,51 @@ class CustomerOrderResource extends JsonResource
             'refunded' => 'Refunded',
             default => 'Processing',
         };
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function activePaymentPayload(): ?array
+    {
+        $kind = match ($this->status->value) {
+            'awaiting_deposit' => PaymentKind::Deposit->value,
+            'awaiting_balance' => PaymentKind::Balance->value,
+            default => null,
+        };
+        if ($kind === null) {
+            return null;
+        }
+
+        /** @var Payment|null $payment */
+        $payment = $this->payments()
+            ->where('kind', $kind)
+            ->whereIn('status', [PaymentRecordStatus::Pending->value, PaymentRecordStatus::Failed->value])
+            ->latest('id')
+            ->first();
+        if ($payment === null) {
+            return null;
+        }
+
+        $meta = is_array($payment->meta) ? $payment->meta : [];
+        $receiptId = $meta['receipt_asset_id'] ?? null;
+
+        return [
+            'id' => $payment->id,
+            'kind' => $payment->kind->value,
+            'method' => $payment->method->value,
+            'provider' => $payment->provider,
+            'reference' => $payment->provider_reference,
+            'amount' => $payment->amount,
+            'status' => $payment->status->value,
+            'failure_reason' => $payment->failure_reason,
+            'transfer_reference' => $meta['transfer_reference'] ?? null,
+            'sender_phone' => $meta['sender_phone'] ?? null,
+            'transfer_submitted_at' => $meta['transfer_submitted_at'] ?? null,
+            'receipt_url' => is_string($receiptId)
+                ? URL::temporarySignedRoute('assets.file', now()->addMinutes(15), ['asset' => $receiptId])
+                : null,
+            'redirect_url' => $payment->redirect_url,
+        ];
     }
 }

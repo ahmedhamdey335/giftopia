@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { CheckCircle2, Clock, Eye, MessageSquare, Sparkles } from "lucide-react";
 import { toast } from "sonner";
+import { AuthenticatedImage } from "@/components/ui/authenticated-image";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/features/orders/status";
 import { ordersApi, type ProofItem } from "@/features/orders/orders-api";
@@ -109,11 +109,10 @@ export function ProofCard({ orderId, onUpdated }: ProofCardProps) {
                       onClick={() => setSelectedProof(proof)}
                       className="group relative size-36 shrink-0 overflow-hidden rounded-xl border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-40"
                     >
-                      <Image
+                      <AuthenticatedImage
                         src={proof.preview_url}
                         alt={`Proof mockup version ${proof.version}`}
-                        fill
-                        className="object-cover transition-transform duration-300 group-hover:scale-105"
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       />
                       <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity group-hover:opacity-100">
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-white">
@@ -202,11 +201,9 @@ export function ProofCard({ orderId, onUpdated }: ProofCardProps) {
           onClick={() => setSelectedProof(null)}
         >
           <div className="relative max-h-[85vh] max-w-2xl overflow-hidden rounded-2xl bg-card p-2 shadow-2xl">
-            <Image
+            <AuthenticatedImage
               src={selectedProof.preview_url}
               alt="Full size proof mockup"
-              width={800}
-              height={800}
               className="max-h-[80vh] w-auto rounded-xl object-contain"
             />
             <Button

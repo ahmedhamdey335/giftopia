@@ -21,6 +21,7 @@ const sans = Jost({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
   title: { default: "Giftopia | Handmade resin, designed by you", template: "%s | Giftopia" },
   description:
     "Design your own handmade resin keepsake: keychains, trays, coasters, notebooks and more. Poured by hand in Egypt.",

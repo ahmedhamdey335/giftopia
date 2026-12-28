@@ -36,7 +36,7 @@ return [
     ],
 
     'payments' => [
-        'gateway' => env('PAYMENT_GATEWAY', env('APP_ENV') === 'production' ? 'paymob' : 'fake'),
+        'gateway' => env('PAYMENT_GATEWAY', env('APP_ENV') === 'production' ? 'manual' : 'fake'),
         'fake_webhook_secret' => env('FAKE_PAYMENT_WEBHOOK_SECRET'),
         'paymob' => [
             'base_url' => env('PAYMOB_BASE_URL', 'https://accept.paymob.com'),

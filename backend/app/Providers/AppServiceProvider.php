@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Policies\OrderPolicy;
 use App\Policies\ProductionSheetPolicy;
 use App\Services\Payments\FakePaymentGateway;
+use App\Services\Payments\ManualPaymentGateway;
 use App\Services\Payments\PaymentGateway;
 use App\Services\Payments\PaymobGateway;
 use App\Services\Studio\FixedLeadTimeEstimator;
@@ -32,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(PaymentGateway::class, function ($app): PaymentGateway {
             return match (config('services.payments.gateway')) {
                 'fake' => $app->make(FakePaymentGateway::class),
+                'manual' => $app->make(ManualPaymentGateway::class),
                 'paymob' => $app->make(PaymobGateway::class),
                 default => throw new \InvalidArgumentException('Unsupported payment gateway configuration.'),
             };

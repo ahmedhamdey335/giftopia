@@ -63,7 +63,10 @@ class CheckoutRequest extends FormRequest
             ],
             'shipping.postal_code' => ['nullable', 'string', 'max:20'],
             'shipping.country' => ['required', 'string', 'max:100'],
-            'payment_method' => ['required', Rule::in(array_column(PaymentMethod::cases(), 'value'))],
+            'payment_method' => [
+                'required',
+                Rule::in(PaymentMethod::allowedForGateway((string) config('services.payments.gateway', 'fake'))),
+            ],
             'gift_options' => ['sometimes', 'array'],
             'gift_options.gift_wrap' => ['sometimes', 'boolean'],
             'gift_options.gift_message' => ['nullable', 'string', 'max:500'],

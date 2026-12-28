@@ -1,5 +1,7 @@
 import { apiFetch } from "@/lib/api/client";
 
+import type { CheckoutPaymentMethod } from "@/features/studio/catalog/types";
+
 export interface CheckoutRequest {
   quote_id: string;
   shipping: {
@@ -12,7 +14,7 @@ export interface CheckoutRequest {
     postal_code: string;
     country: "Egypt";
   };
-  payment_method: "card" | "wallet";
+  payment_method: CheckoutPaymentMethod;
   gift_options: {
     gift_wrap: boolean;
     gift_message: string | null;

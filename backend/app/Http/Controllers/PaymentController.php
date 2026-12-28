@@ -11,11 +11,14 @@ use App\Exceptions\InvalidPaymentWebhook;
 use App\Exceptions\InvalidWebhookSignature;
 use App\Http\Requests\PaymentAttemptRequest;
 use App\Models\Order;
+use App\Models\Payment;
+use App\Services\Assets\AssetUploadService;
 use App\Services\Payments\PaymentService;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 
 class PaymentController extends Controller
 {
@@ -34,12 +37,62 @@ class PaymentController extends Controller
         }
 
         return ApiResponse::success([
+            'id' => $payment->id,
+            'provider' => $payment->provider,
+            'reference' => $payment->provider_reference,
             'redirect_url' => $payment->redirect_url,
             'amount' => $payment->amount,
             'kind' => $payment->kind->value,
             'method' => $payment->method->value,
             'status' => $payment->status->value,
         ], 'Payment attempt created.');
+    }
+
+    public function submitTransferProof(
+        Request $request,
+        Order $order,
+        Payment $payment,
+        PaymentService $payments,
+        AssetUploadService $uploads,
+    ): JsonResponse {
+        $this->authorize('view', $order);
+
+        $validated = $request->validate([
+            'transfer_reference' => ['required', 'string', 'min:3', 'max:120'],
+            'sender_phone' => ['nullable', 'string', 'max:32'],
+            'receipt' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+        ]);
+
+        $receipt = $request->hasFile('receipt')
+            ? $uploads->uploadPaymentReceipt($request->file('receipt'), $request->user())
+            : null;
+
+        try {
+            $updated = $payments->submitTransferProof(
+                $order,
+                $payment,
+                $request->user(),
+                $validated['transfer_reference'],
+                $validated['sender_phone'] ?? null,
+                $receipt,
+            );
+        } catch (CheckoutException $exception) {
+            return ApiResponse::error($exception->getMessage(), $exception->errors, $exception->status);
+        }
+
+        $meta = is_array($updated->meta) ? $updated->meta : [];
+        $receiptId = $meta['receipt_asset_id'] ?? null;
+
+        return ApiResponse::success([
+            'id' => $updated->id,
+            'status' => $updated->status->value,
+            'transfer_reference' => $meta['transfer_reference'] ?? null,
+            'sender_phone' => $meta['sender_phone'] ?? null,
+            'transfer_submitted_at' => $meta['transfer_submitted_at'] ?? null,
+            'receipt_url' => is_string($receiptId)
+                ? URL::temporarySignedRoute('assets.file', now()->addMinutes(15), ['asset' => $receiptId])
+                : null,
+        ], 'Transfer proof submitted.');
     }
 
     public function webhook(Request $request, string $provider, PaymentService $payments): JsonResponse

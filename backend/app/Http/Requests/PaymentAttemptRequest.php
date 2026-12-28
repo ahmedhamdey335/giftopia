@@ -17,7 +17,10 @@ class PaymentAttemptRequest extends FormRequest
     {
         return [
             'kind' => ['required', Rule::in(['deposit', 'balance'])],
-            'method' => ['required', Rule::in(array_column(PaymentMethod::cases(), 'value'))],
+            'method' => [
+                'required',
+                Rule::in(PaymentMethod::allowedForGateway((string) config('services.payments.gateway', 'fake'))),
+            ],
         ];
     }
 }

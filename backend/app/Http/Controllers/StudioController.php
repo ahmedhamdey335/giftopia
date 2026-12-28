@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\PaymentMethod;
 use App\Http\Requests\Studio\StudioConfigurationRequest;
 use App\Models\BaseItem;
 use App\Models\ColorSwatch;
@@ -69,6 +70,14 @@ class StudioController extends Controller
                 'lead_time_days' => (int) config('studio.delivery.lead_time_days', 7),
                 'claim_window_days' => (int) config('studio.delivery.claim_window_days', 3),
                 'proof_auto_approve_hours' => (int) config('studio.delivery.proof_auto_approve_hours', 48),
+                'payment_gateway' => (string) config('services.payments.gateway', 'fake'),
+                'payment_methods' => PaymentMethod::allowedForGateway((string) config('services.payments.gateway', 'fake')),
+                'manual_payments' => [
+                    'instapay_handle' => (string) config('studio.manual_payments.instapay_handle', ''),
+                    'vodafone_cash_number' => (string) config('studio.manual_payments.vodafone_cash_number', ''),
+                    'recipient_name' => (string) config('studio.manual_payments.recipient_name', ''),
+                    'whatsapp_number' => (string) config('studio.manual_payments.whatsapp_number', ''),
+                ],
             ],
             'catalog_version' => $catalogVersion,
         ])->header('ETag', $etag);

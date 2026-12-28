@@ -28,4 +28,10 @@ return [
     'work_end' => env('STUDIO_WORK_END', '17:00'),
     'currency' => 'EGP',
     'money_unit' => 'piaster',
+    'manual_payments' => [
+        'instapay_handle' => env('STUDIO_INSTAPAY_HANDLE', 'giftopia@instapay'),
+        'vodafone_cash_number' => env('STUDIO_VODAFONE_CASH_NUMBER', '01000000000'),
+        'recipient_name' => env('STUDIO_PAYMENT_RECIPIENT_NAME', 'Giftopia Studio'),
+        'whatsapp_number' => env('STUDIO_WHATSAPP_NUMBER', ''),
+    ],
 ];

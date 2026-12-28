@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import Image from "next/image";
 import { AlertTriangle, CheckCircle2, ShieldAlert, Upload, X } from "lucide-react";
 import { toast } from "sonner";
+import { AuthenticatedImage } from "@/components/ui/authenticated-image";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/features/orders/status";
 import { ordersApi, type Order, type RefundRequest } from "@/features/orders/orders-api";
@@ -19,6 +20,7 @@ interface RefundDialogProps {
 export function RefundSection({ order, onUpdated }: RefundDialogProps) {
   const { data, mutate } = useOrderRefunds(order.id);
   const [modalOpen, setModalOpen] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   const [reason, setReason] = useState("");
   const [files, setFiles] = useState<File[]>([]);
@@ -146,15 +148,18 @@ export function RefundSection({ order, onUpdated }: RefundDialogProps) {
                 {claim.evidence?.length > 0 && (
                   <div className="mt-3 flex gap-2">
                     {claim.evidence.map((photo, i) => (
-                      <a
+                      <button
                         key={photo.id || i}
-                        href={photo.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        type="button"
+                        onClick={() => setLightboxUrl(photo.url)}
                         className="relative size-14 overflow-hidden rounded-lg border border-border bg-muted"
                       >
-                        <Image src={photo.url} alt="Evidence photo" fill className="object-cover" />
-                      </a>
+                        <AuthenticatedImage
+                          src={photo.url}
+                          alt="Evidence photo"
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
                     ))}
                   </div>
                 )}
@@ -167,6 +172,34 @@ export function RefundSection({ order, onUpdated }: RefundDialogProps) {
           </p>
         )}
       </section>
+
+      {/* Evidence Lightbox */}
+      {lightboxUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Evidence photo preview"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <div className="relative max-h-[85vh] max-w-2xl overflow-hidden rounded-2xl bg-card p-2 shadow-2xl">
+            <AuthenticatedImage
+              src={lightboxUrl}
+              alt="Full size evidence photo"
+              className="max-h-[75vh] w-auto rounded-xl object-contain"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="mt-2 w-full"
+              onClick={() => setLightboxUrl(null)}
+            >
+              Close preview
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Refund Claim Dialog */}
       {modalOpen && (

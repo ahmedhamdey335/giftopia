@@ -1,7 +1,11 @@
 .env
+.env.prod
+backups/
 backend/vendor
 backend/node_modules
 backend/.env
+.env.prod
+backups/
 backend/storage/logs
 backend/storage/framework/cache
 backend/storage/framework/sessions
@@ -10,4 +14,6 @@ backend/bootstrap/cache/*.php
 !backend/bootstrap/cache/.gitignore
 frontend/node_modules
 frontend/.next
-frontend/.env*.local
+frontend/.env
+.env.prod
+backups/*.local

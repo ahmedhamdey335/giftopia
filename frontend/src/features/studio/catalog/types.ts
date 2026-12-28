@@ -80,6 +80,15 @@ export interface OptionRule {
   message: string;
 }
 
+export type CheckoutPaymentMethod = "card" | "wallet" | "instapay" | "vodafone_cash";
+
+export interface ManualPaymentSettings {
+  instapay_handle: string;
+  vodafone_cash_number: string;
+  recipient_name: string;
+  whatsapp_number: string;
+}
+
 export interface CheckoutSettings {
   delivery_cities: string[];
   delivery_governorates: string[];
@@ -88,6 +97,9 @@ export interface CheckoutSettings {
   lead_time_days: number;
   claim_window_days: number;
   proof_auto_approve_hours: number;
+  payment_gateway?: "manual" | "fake" | "paymob";
+  payment_methods?: CheckoutPaymentMethod[];
+  manual_payments?: ManualPaymentSettings;
 }
 
 export interface Catalog {

@@ -59,9 +59,12 @@ export function SiteHeader() {
     return () => window.removeEventListener("keydown", onKey);
   }, [menuOpen]);
 
+  const isStaff = status === "authenticated" && (user?.role === "admin" || user?.role === "producer");
+
   const navItems: NavItem[] = [
     { href: studioPath(), label: "Studio" },
-    ...(status === "authenticated" ? [{ href: "/orders", label: "My orders" }] : []),
+    ...(status === "authenticated" && user?.role === "customer" ? [{ href: "/orders", label: "My orders" }] : []),
+    ...(isStaff ? [{ href: "/admin", label: "Workshop" }] : []),
     { href: "/#faq", label: "FAQ" },
   ];
 

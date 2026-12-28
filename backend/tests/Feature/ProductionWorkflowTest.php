@@ -280,7 +280,7 @@ class ProductionWorkflowTest extends TestCase
     {
         Mail::fake();
         config(['services.payments.fake_webhook_secret' => 'production-test-secret']);
-        $this->travelTo(now()->setTime(10, 0));
+        $this->travelTo(now(config('studio.timezone'))->next('sunday')->setTime(10, 0));
         config(['studio.daily_capacity_minutes' => 10, 'studio.delivery.lead_time_days' => 1]);
         BlackoutDate::query()->create(['date' => now()->toDateString(), 'reason' => 'Workshop closed']);
         $customer = User::factory()->create();

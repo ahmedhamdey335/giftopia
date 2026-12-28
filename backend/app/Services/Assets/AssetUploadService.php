@@ -42,6 +42,16 @@ final class AssetUploadService
         return $this->store($files, $owner, 'refund_evidence');
     }
 
+    public function uploadPaymentReceipt(UploadedFile $file, User $owner): Asset
+    {
+        $assets = $this->store([$file], $owner, 'payment_receipt');
+        $asset = $assets[0];
+        $asset->attached_at = now();
+        $asset->save();
+
+        return $asset;
+    }
+
     /**
      * @param  list<UploadedFile>  $files
      * @return list<Asset>

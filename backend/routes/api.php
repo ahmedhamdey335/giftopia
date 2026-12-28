@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\CalendarController;
 use App\Http\Controllers\Admin\CatalogController;
+use App\Http\Controllers\Admin\PaymentVerificationController;
 use App\Http\Controllers\Admin\ProductionSheetController;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\AssetController;
@@ -12,8 +13,20 @@ use App\Http\Controllers\ProofController;
 use App\Http\Controllers\RefundController;
 use App\Http\Controllers\StudioController;
 use App\Http\Controllers\StudioEventController;
+use App\Support\ApiResponse;
 use App\Support\CatalogRegistry;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/health', function () {
+    try {
+        DB::select('SELECT 1');
+
+        return ApiResponse::success(['status' => 'ok'], 'Healthy.');
+    } catch (Throwable) {
+        return ApiResponse::error('Database unavailable.', status: 503);
+    }
+})->name('health');
 
 // Public account entry points. Registration always assigns the customer role.
 Route::post('/register', [AuthController::class, 'register']);
@@ -52,6 +65,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/orders', [OrderController::class, 'index'])->name('orders.index');
         Route::get('/orders/{order}', [OrderController::class, 'show'])->name('orders.show');
         Route::post('/orders/{order}/payments', [PaymentController::class, 'store'])->name('orders.payments');
+        Route::post('/orders/{order}/payments/{payment}/transfer-proof', [PaymentController::class, 'submitTransferProof'])
+            ->whereNumber('payment')
+            ->name('orders.payments.transfer-proof');
         Route::post('/orders/{order}/cancel', [PaymentController::class, 'cancel'])->name('orders.cancel');
         Route::get('/orders/{order}/timeline', [OrderController::class, 'timeline'])->name('orders.timeline');
         Route::post('/orders/{order}/reorder', [OrderController::class, 'reorder'])->name('orders.reorder');
@@ -88,6 +104,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/refund-requests', [RefundController::class, 'adminIndex']);
         Route::post('/refund-requests/{refund}/approve', [RefundController::class, 'approve'])->whereNumber('refund');
         Route::post('/refund-requests/{refund}/reject', [RefundController::class, 'reject'])->whereNumber('refund');
+        Route::get('/payments', [PaymentVerificationController::class, 'index']);
+        Route::post('/payments/{payment}/confirm', [PaymentVerificationController::class, 'confirm'])->whereNumber('payment');
+        Route::post('/payments/{payment}/reject', [PaymentVerificationController::class, 'reject'])->whereNumber('payment');
     });
 
     Route::prefix('admin/catalog')->name('admin.catalog.')->group(function () {

@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -29,7 +30,7 @@ const checkoutSchema = z.object({
     governorate: z.string().min(1, "Choose a governorate"),
     postal_code: z.string().trim().max(20),
   }),
-  payment_method: z.enum(["card", "wallet"]),
+  payment_method: z.enum(["card", "wallet", "instapay", "vodafone_cash"]),
   gift_options: z.object({
     gift_wrap: z.boolean(),
     gift_message: z.string().trim().max(500),
@@ -53,12 +54,13 @@ const DEFAULT_VALUES: CheckoutValues = {
     governorate: "",
     postal_code: "",
   },
-  payment_method: "card",
+  payment_method: "instapay",
   gift_options: { gift_wrap: false, gift_message: "" },
   acknowledgments: { handmade_variation: false, refund_policy: false, proof_auto_approval: false },
 };
 
 function CheckoutContent() {
+  const router = useRouter();
   const { user } = useAuth();
   const quote = useStudioStore((state) => state.quote);
   const selections = useStudioStore((state) => state.selections);
@@ -87,12 +89,26 @@ function CheckoutContent() {
     register,
     handleSubmit,
     setError,
+    setValue,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm<CheckoutValues>({ resolver: zodResolver(schema), defaultValues: DEFAULT_VALUES });
+
+  const availableMethods = useMemo<readonly CheckoutValues["payment_method"][]>(
+    () => settings?.payment_methods ?? ["instapay", "vodafone_cash"],
+    [settings?.payment_methods],
+  );
+  const selectedMethod = watch("payment_method");
 
   useEffect(() => {
     if (!catalog) void loadCatalog();
   }, [catalog, loadCatalog]);
+
+  useEffect(() => {
+    if (availableMethods.length > 0 && !availableMethods.includes(selectedMethod)) {
+      setValue("payment_method", availableMethods[0]);
+    }
+  }, [availableMethods, selectedMethod, setValue]);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
@@ -137,7 +153,11 @@ function CheckoutContent() {
     try {
       const order = await checkoutApi.submit(request, requestIdempotency.key);
       setQuote(null);
-      window.location.assign(order.payment.redirect_url);
+      if (settings.payment_gateway === "manual") {
+        router.push(`/orders/${order.id}?payment=manual`);
+      } else {
+        window.location.assign(order.payment.redirect_url);
+      }
     } catch (error) {
       if (isApiError(error) && error.status === 409) {
         setSubmitError("The catalog price changed. Return to the studio to review and request a fresh quote.");
@@ -229,12 +249,31 @@ function CheckoutContent() {
 
           <fieldset className="space-y-3">
             <legend className="text-xl font-display">Payment method</legend>
-            {(["card", "wallet"] as const).map((method) => (
-              <label key={method} className="flex cursor-pointer items-center gap-3 rounded-lg border border-border p-4">
-                <input type="radio" value={method} {...register("payment_method")} />
-                <span>{method === "card" ? "Card" : "Mobile wallet"}</span>
-              </label>
-            ))}
+            {availableMethods.map((method) => {
+              const label =
+                method === "instapay"
+                  ? "InstaPay transfer"
+                  : method === "vodafone_cash"
+                    ? "Vodafone Cash transfer"
+                    : method === "card"
+                      ? "Card"
+                      : "Mobile wallet";
+              const hint =
+                method === "instapay"
+                  ? "Transfer the deposit via InstaPay and enter your reference on the next screen."
+                  : method === "vodafone_cash"
+                    ? "Transfer the deposit to our Vodafone Cash wallet and submit your reference."
+                    : null;
+              return (
+                <label key={method} className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-4">
+                  <input type="radio" className="mt-1" value={method} {...register("payment_method")} />
+                  <span className="flex flex-col gap-0.5">
+                    <span className="font-medium">{label}</span>
+                    {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+                  </span>
+                </label>
+              );
+            })}
           </fieldset>
 
           <fieldset className="space-y-3">

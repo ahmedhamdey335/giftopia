@@ -1,14 +1,17 @@
 # Giftopia
 
 Giftopia is a made-to-order resin keepsake shop. Customers design a piece in
-the Studio, receive a server-priced quote, place an order, and follow its
-production and delivery. Staff manage the catalog, production schedule,
-personalization proofs, quality-control photos, and refund claims.
+the Studio, receive a server-priced quote, place an order, submit manual
+InstaPay / Vodafone Cash transfer proofs (or pay via online gateway), and
+follow production and delivery. Staff manage the catalog, manual payment
+verification, production queue and sheets, personalization proofs,
+quality-control photos, blackout calendar, refund claims, and executive reports
+from the built-in `/admin` workshop panel.
 
 This repository contains two applications:
 
 - **Backend:** Laravel 11 JSON API in [`backend/`](./backend/).
-- **Frontend:** Next.js customer and staff web app in [`frontend/`](./frontend/).
+- **Frontend:** Next.js 16 customer storefront and `/admin` staff web app in [`frontend/`](./frontend/).
 
 The backend is the source of truth for catalog choices, compatibility,
 prices, quotes, order state, and payment status. The browser sends selected
@@ -18,11 +21,13 @@ IDs and text; it does not decide the final price or confirm a payment.
 
 ```text
 Browser (Next.js)
-      │ JSON API requests
+      │
       ▼
-Nginx → Laravel API → MySQL
-                   ├─ queue worker: email and background work
-                   └─ scheduler: expiring orders and scheduled workflows
+Caddy (HTTPS in prod)
+  ├─ /*           → Next.js standalone server
+  └─ /api/*, /up  → Nginx → Laravel API → MySQL
+                                     ├─ queue worker: email & background work
+                                     └─ scheduler: expirations & auto-approvals
 ```
 
 Laravel routes requests through middleware and request validation, then
@@ -37,28 +42,21 @@ use a consistent JSON envelope. More detail is in
 |---|---|
 | Studio | Builds a design from a base item, mold, mood, technique, colors, inserts, and optional personalization. |
 | Quotes and checkout | Validates the design, calculates its price, creates a time-limited quote, then turns an accepted quote into an order. |
-| Payments | Creates deposit and balance payment attempts. Signed provider webhooks—not browser redirects—update payment state. |
-| Production | Gives staff production sheets, scheduling, status transitions, checklists, and QC photo uploads. |
-| Proofs | Lets a customer approve or request changes to a personalization preview before production. |
-| Refunds | Lets eligible customers submit a claim; authorized staff review it and record a decision. |
-| Admin | Maintains catalog options and compatibility rules, blackout dates, reports, production, and refund decisions. |
-
-Read [`docs/studio.md`](./docs/studio.md) for the customer design flow and
-example API requests. The existing
-[`docs/api.md`](./docs/api.md) and
-[`docs/frontend-contract.md`](./docs/frontend-contract.md) contain the broader
-endpoint and frontend contracts.
+| Payments | Supports manual InstaPay / Vodafone Cash transfers (with customer reference & receipt upload and staff confirmation in `/admin/payments`) as well as signed webhook online gateways (`paymob` / `fake`). |
+| Production | Staff workshop queue (`/admin`), printable production sheets, scheduling, status transitions, checklists, and QC photo uploads. |
+| Proofs | Customers approve or request changes to a personalization preview before production; staff upload revised proofs in `/admin`. |
+| Refunds | Eligible customers submit claims with evidence photos; staff review and approve/reject in `/admin/refunds`. |
+| Catalog & Reports | Admin CRUD and stock availability toggles (`/admin/catalog`), blackout calendar (`/admin/calendar`), and admin-only KPI / funnel / variance reports (`/admin/reports`). |
 
 ## Technologies
 
-- PHP 8.2+ and Laravel 11
-- Laravel Sanctum personal access tokens and role middleware
+- PHP 8.3 and Laravel 11 (Sanctum personal access tokens + role middleware)
 - MySQL 8 for persistent data
-- Eloquent ORM and Laravel migrations/seeders
-- Docker Compose for the complete local stack: Laravel, MySQL, Nginx,
-  queue worker, scheduler, and Next.js
-- Next.js, React, TypeScript, and Tailwind CSS
-- PHPUnit for backend tests; Vitest for frontend tests
+- Next.js 16 (App Router, React 19, TypeScript, Tailwind CSS v4, light & dark themes)
+- Docker Compose for local development and single-VPS production with Caddy TLS
+- PHPUnit for backend tests; Vitest + Testing Library for frontend tests
+
+---
 
 ## Run locally with Docker
 
@@ -68,77 +66,118 @@ endpoint and frontend contracts.
    cp backend/.env.example backend/.env
    ```
 
-   Set `APP_KEY`, allowed frontend origins, and any payment/mail settings
-   required for your environment. Compose reads database credentials and port
-   overrides from a repository-root `.env` file; the defaults are for
-   disposable local development only. Set `DB_PASSWORD` there before using
-   non-disposable data, and do not commit secrets.
-
-2. Start the complete frontend and backend stack from the repository root:
+2. Start the local frontend and backend stack:
 
    ```sh
    docker compose up -d
    ```
 
-   The frontend is included by default. Its browser API URL defaults to
-   `http://localhost:8080/api`; its Docker-internal API URL defaults to
-   `http://nginx/api`. Override these with `NEXT_PUBLIC_API_URL` or
-   `API_INTERNAL_URL` in the root `.env` if needed. `APP_PORT` and `MYSQL_PORT`
-   can similarly override the default host ports.
-
-3. Generate an application key if this is a fresh setup, then migrate and seed:
+3. Generate an application key on first setup, then migrate and seed:
 
    ```sh
    docker compose exec app php artisan key:generate
    docker compose exec app php artisan migrate --seed
    ```
 
-   `DatabaseSeeder` calls both `CatalogSeeder` and `UserSeeder`. The seeded
-   accounts and password are configured by the seeder and
-   `SEED_USER_PASSWORD`; check those files and your environment before using
-   them. Use only disposable local credentials.
+   `DatabaseSeeder` seeds the resin catalog (`CatalogSeeder`) and disposable
+   local accounts (`UserSeeder`, using `SEED_USER_PASSWORD`).
 
-4. The frontend is available at `http://localhost:3000`; the API is available
-   at `http://localhost:8080/api`, with its health endpoint at
-   `http://localhost:8080/up`. The MySQL port is `3307` by default. Frontend
-   scripts and dependencies are listed in
-   [`frontend/package.json`](./frontend/package.json).
+4. Access the local services:
+   - Storefront & `/admin` panel: `http://localhost:3000`
+   - API: `http://localhost:8080/api` (health: `http://localhost:8080/api/health` and `http://localhost:8080/up`)
+   - MySQL: `127.0.0.1:3307`
 
-## Useful backend commands
-
-Run these from the repository root:
+### Common local commands
 
 ```sh
-docker compose exec app php artisan route:list --path=api
+# Backend tests & style check
 docker compose exec app php artisan test
 docker compose exec app ./vendor/bin/pint --test
-docker compose exec app php artisan migrate:status
+
+# Frontend lint, typecheck, unit tests & production build
+docker compose exec frontend sh -c "npm run lint && npx tsc --noEmit && npm test && npm run build"
 ```
 
-To run one backend test file:
+---
+
+## Deploy to a Linux VPS (Docker Compose + Caddy)
+
+The production stack in [`docker-compose.prod.yml`](./docker-compose.prod.yml)
+runs Caddy (automatic Let's Encrypt HTTPS), Next.js standalone, Nginx,
+PHP-FPM, Queue Worker, Scheduler, and MySQL 8 on an internal Docker network
+with only ports `80` and `443` exposed.
+
+### 1. Provision the VPS & DNS
+
+- Ubuntu 22.04/24.04 VPS (minimum 2 vCPU, 2 GB RAM, 20 GB SSD) with Docker Engine & Compose plugin installed.
+- Point an `A` (and optionally `AAAA`) DNS record for your domain (e.g. `giftopia.example.com`) to the VPS IP.
+- Open firewall ports `22`, `80`, and `443` (`ufw allow 22,80,443/tcp && ufw enable`).
+
+### 2. Configure production secrets
 
 ```sh
-docker compose exec app php artisan test tests/Feature/ExampleTest.php
+git clone <your-repo-url> /srv/giftopia
+cd /srv/giftopia
+cp .env.prod.example .env.prod
+chmod 600 .env.prod
 ```
 
-## Where to start reading
+Edit `.env.prod` and set:
 
-- [`docs/architecture.md`](./docs/architecture.md) — request flow, folders,
-  and how backend modules fit together.
-- [`docs/studio.md`](./docs/studio.md) — Studio design, validation, pricing,
-  quotes, and example requests.
-- [`backend/routes/api.php`](./backend/routes/api.php) — API endpoints and
-  their access rules.
-- [`backend/app/Services/`](./backend/app/Services/) — business workflows.
-- [`backend/database/migrations/`](./backend/database/migrations/) — database
-  structure and domain relationships.
+- `APP_DOMAIN` (bare domain, e.g. `giftopia.example.com`)
+- `APP_KEY` (generate via `docker run --rm php:8.3-cli php -r 'echo "base64:".base64_encode(random_bytes(32)).PHP_EOL;'`)
+- Strong `DB_PASSWORD` and `DB_ROOT_PASSWORD`
+- `STUDIO_INSTAPAY_HANDLE`, `STUDIO_VODAFONE_CASH_NUMBER`, `STUDIO_PAYMENT_RECIPIENT_NAME`, `STUDIO_STAFF_EMAIL`
+- SMTP / Resend credentials (`MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`)
 
-## Local setup notes
+### 3. Build and launch
 
-- Delivery locations, quote lifetime, deposit percentage, claim window, and
-  proof timing are configured in `backend/config/studio.php` and its
-  environment variables.
-- The fake payment gateway is suitable for local development. Do not treat
-  browser return URLs as proof of payment; the backend accepts signed
-  webhooks to record provider results.
-- This root README is the main onboarding guide for the repository.
+```sh
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+```
+
+### 4. Run database migrations, catalog seed & create your real admin account
+
+```sh
+# Migrate schema
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec app php artisan migrate --force
+
+# Seed initial resin catalog (safe — does NOT create disposable test users)
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec app php artisan db:seed --class=CatalogSeeder --force
+
+# Create your production admin account interactively via Tinker
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec app php artisan tinker --execute='
+  \App\Models\User::create([
+    "name" => "Studio Admin",
+    "email" => "admin@yourdomain.com",
+    "password" => \Illuminate\Support\Facades\Hash::make("REPLACE_WITH_STRONG_PASSWORD"),
+    "role" => "admin",
+  ]);
+'
+```
+
+### 5. Verify health & enable daily backups
+
+```sh
+curl -fsS https://<APP_DOMAIN>/up
+curl -fsS https://<APP_DOMAIN>/api/health
+```
+
+Schedule daily gzipped MySQL backups (14-day retention) with [`scripts/backup-db.sh`](./scripts/backup-db.sh):
+
+```sh
+crontab -e
+# Add:
+0 3 * * * /srv/giftopia/scripts/backup-db.sh >> /var/log/giftopia-backup.log 2>&1
+```
+
+Back up the `private_assets_data` Docker volume periodically alongside database dumps to preserve customer uploads, transfer receipts, digital proofs, and QC photos.
+
+### Updating production
+
+```sh
+cd /srv/giftopia
+git pull
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+docker compose -f docker-compose.prod.yml --env-file .env.prod exec app php artisan migrate --force
+```

@@ -11,7 +11,23 @@ export type OrderStatus =
   | "cancelled"
   | "refunded";
 
-export type PaymentMethod = "card" | "wallet";
+export type PaymentMethod = "card" | "wallet" | "instapay" | "vodafone_cash";
+
+export interface ActivePayment {
+  id: number;
+  kind: "deposit" | "balance";
+  method: PaymentMethod;
+  provider: string;
+  reference: string;
+  amount: number;
+  status: "pending" | "succeeded" | "failed" | "cancelled";
+  failure_reason: string | null;
+  transfer_reference: string | null;
+  sender_phone: string | null;
+  transfer_submitted_at: string | null;
+  receipt_url: string | null;
+  redirect_url: string | null;
+}
 
 export interface OrderItem {
   id: number;
@@ -54,6 +70,8 @@ export interface Order {
     due_now: number;
   };
   ready_by: string;
+  deposit_expires_at?: string | null;
+  active_payment?: ActivePayment | null;
   gift_options: { gift_wrap: boolean; gift_message: string | null };
   items: OrderItem[];
   created_at: string;
@@ -71,6 +89,9 @@ export interface TimelineEvent {
 }
 
 export interface PaymentAttempt {
+  id?: number;
+  provider?: string;
+  reference?: string;
   redirect_url: string;
   amount: number;
   kind: "deposit" | "balance";
@@ -119,6 +140,32 @@ export const ordersApi = {
       body: { kind, method },
       idempotencyKey: newIdempotencyKey(),
     }),
+  submitTransferProof: async (
+    orderId: number,
+    paymentId: number,
+    transferReference: string,
+    senderPhone?: string,
+    receipt?: File | null,
+  ) => {
+    const form = new FormData();
+    form.append("transfer_reference", transferReference);
+    if (senderPhone?.trim()) form.append("sender_phone", senderPhone.trim());
+    if (receipt) form.append("receipt", receipt);
+    const { data } = await apiRequest<{
+      id: number;
+      status: string;
+      transfer_reference: string | null;
+      sender_phone: string | null;
+      transfer_submitted_at: string | null;
+      receipt_url: string | null;
+    }>(`/orders/${orderId}/payments/${paymentId}/transfer-proof`, {
+      method: "POST",
+      body: form,
+      auth: "required",
+      timeoutMs: 60_000,
+    });
+    return data;
+  },
   cancel: (id: number) => apiFetch<unknown>(`/orders/${id}/cancel`, { method: "POST", auth: "required" }),
   proofs: (id: string | number) =>
     apiFetch<{ items: ProofItem[] }>(`/orders/${id}/proof`, { auth: "required" }),
