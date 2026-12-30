@@ -1,5 +1,19 @@
 # Giftopia
 
+> **Live Storefront:** https://giftopia-seven.vercel.app  
+> **Role:** Business Development & Digital Systems Partner (B.Sc. Commerce — Business Administration)
+
+## Business Problem Solved
+
+Made-to-order e-commerce brands (custom gifts, resin, printing, fashion, furniture) typically lose hours every day quoting prices manually in WhatsApp/Instagram DMs, chasing **InstaPay / Vodafone Cash transfer screenshots**, and tracking production in messy spreadsheets.
+
+**Giftopia** replaces manual DM chaos with a production-ready end-to-end system:
+- **Zero-DM Custom Quoting (`Studio`):** Customers configure options interactively and get an instant, server-verified price and time-limited quote.
+- **Egypt & Online Payment Reliability:** Supports **InstaPay & Vodafone Cash transfer proof uploads** with staff verification in `/admin/payments`, plus **Paymob signed webhooks** (never trusting browser redirects) for deposits, balances, and refunds.
+- **Full Workshop & Revenue Visibility (`/admin`):** Printable production sheets, customer personalization proof approvals, QC photo uploads, blackout calendar, refund claims, and executive KPI/funnel reports.
+
+---
+
 Giftopia is a made-to-order resin keepsake shop. Customers design a piece in
 the Studio, receive a server-priced quote, place an order, submit manual
 InstaPay / Vodafone Cash transfer proofs (or pay via online gateway), and
